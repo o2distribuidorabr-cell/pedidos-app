@@ -6,13 +6,15 @@ type Props = {
   open: boolean;
   /** true = marcando como pago; false = desfazendo o pagamento */
   markingPaid: boolean;
+  title?: string;
+  description?: string;
   busy: boolean;
   error: string;
   onConfirm: (password: string) => void;
   onCancel: () => void;
 };
 
-export default function ManualPaymentModal({ open, markingPaid, busy, error, onConfirm, onCancel }: Props) {
+export default function ManualPaymentModal({ open, markingPaid, title, description, busy, error, onConfirm, onCancel }: Props) {
   const [password, setPassword] = useState("");
 
   useEffect(() => {
@@ -35,12 +37,12 @@ export default function ManualPaymentModal({ open, markingPaid, busy, error, onC
         }}
       >
         <div className="text-base font-semibold text-slate-900">
-          {markingPaid ? "Confirmar baixa manual" : "Desfazer pagamento"}
+          {title ?? (markingPaid ? "Confirmar baixa manual" : "Desfazer pagamento")}
         </div>
         <div className="mt-1 text-sm text-slate-600">
-          {markingPaid
+          {description ?? (markingPaid
             ? "Este pedido será marcado como pago manualmente. Digite a sua senha de login para confirmar."
-            : "Este pedido voltará a ficar como não pago. Digite a sua senha de login para confirmar."}
+            : "Este pedido voltará a ficar como não pago. Digite a sua senha de login para confirmar.")}
         </div>
 
         <input

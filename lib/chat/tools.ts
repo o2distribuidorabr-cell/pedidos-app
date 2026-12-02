@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { loadInstallments, summarizePlan } from "@/lib/installments";
 
 // ─── helpers de data ─────────────────────────────────────────────────────────
 
@@ -775,7 +776,10 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
     const { aplicar, multaPct, jurosDiaPct } = await getFinanceSettings();
     const today2 = toISODate(nowSP());
 
+    const plans = await loadInstallments(supabaseAdmin, orders.filter((o) => !o.is_paid).map((o) => o.id));
+
     const pedidos = orders.map((o) => {
+        const plan = plans.get(o.id);
         const mercadoria = totalsMap.get(o.id) ?? 0;
         const frete = Number(o.freight_fee ?? 0);
         const credito = Number(o.credit_applied ?? 0);
@@ -785,7 +789,7 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
         const juros = aplicar && is_overdue ? base * jurosDiaPct * daysBetween(o.due_date!, today2) : 0;
         const paid_amount_num = Number(o.paid_amount ?? 0);
         // Para pedidos pagos, usa paid_amount se informado (inclui encargos reais)
-        const valor = o.is_paid && paid_amount_num > 0 ? paid_amount_num : Math.max(base + multa + juros, 0);
+        const valor = plan ? summarizePlan(plan, { aplicar, multaPct, jurosDiaPct }, today2).total : o.is_paid && paid_amount_num > 0 ? paid_amount_num : Math.max(base + multa + juros, 0);
 
         return {
           id: o.id,
@@ -884,6 +888,8 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
     for (const r of (itemsRes.data ?? []) as { order_id: string; qty: number; unit_cost: number }[])
       itemsCalcMap.set(r.order_id, (itemsCalcMap.get(r.order_id) ?? 0) + (Number(r.qty) || 0) * (Number(r.unit_cost) || 0));
 
+    const plans = await loadInstallments(supabaseAdmin, orderIds);
+
     let totalVencido = 0;
     const rows = (data as OrderRow[] ?? []).map((order) => {
       const viewTotal = totalsMap.get(order.id) ?? 0;
@@ -901,10 +907,13 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
       }
       const total = mercadoria + frete;
       const credito = Number(order.credit_applied ?? 0);
-      const a_pagar_base = Math.max(total - credito, 0);
+      // Parcelado: só conta as parcelas já vencidas
+      const plan = plans.get(order.id);
+      const ps = plan ? summarizePlan(plan, { aplicar, multaPct, jurosDiaPct }, today) : null;
+      const a_pagar_base = ps ? ps.overdueBase : Math.max(total - credito, 0);
       const days_late = daysBetween(order.due_date, today);
-      const multa = aplicar ? a_pagar_base * multaPct : 0;
-      const juros = aplicar ? a_pagar_base * jurosDiaPct * days_late : 0;
+      const multa = ps ? ps.multa : aplicar ? a_pagar_base * multaPct : 0;
+      const juros = ps ? ps.juros : aplicar ? a_pagar_base * jurosDiaPct * days_late : 0;
       const a_pagar_exib = Math.max(a_pagar_base + multa + juros, 0);
       totalVencido += a_pagar_exib;
 
@@ -1080,6 +1089,8 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
 
     const { aplicar, multaPct, jurosDiaPct } = settings;
 
+    const plans = await loadInstallments(supabaseAdmin, orders.filter((o) => !o.is_paid).map((o) => o.id));
+
     // 4) Calcula exatamente como a página financeiro
     let sumMercadoria = 0, sumFrete = 0, sumCredito = 0, sumPago = 0, sumEmAberto = 0;
     let qtdVencidos = 0, valorVencido = 0;
@@ -1106,14 +1117,17 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
       const multa = aplicar && is_overdue ? a_pagar_base * multaPct : 0;
       const juros = aplicar && is_overdue ? a_pagar_base * jurosDiaPct * days_late : 0;
       const paid_amount_num = Number(o.paid_amount ?? 0) || 0;
-      const a_pagar_exib = o.is_paid && paid_amount_num > 0 ? paid_amount_num : Math.max(a_pagar_base + multa + juros, 0);
+      const plan = plans.get(o.id);
+      const ps = plan ? summarizePlan(plan, { aplicar, multaPct, jurosDiaPct }, today) : null;
+      const a_pagar_exib = ps ? ps.total : o.is_paid && paid_amount_num > 0 ? paid_amount_num : Math.max(a_pagar_base + multa + juros, 0);
 
       sumMercadoria += mercadoria;
       sumFrete += frete;
       sumCredito += credito;
+      if (ps) sumPago += ps.paid;
       if (o.is_paid) sumPago += a_pagar_exib;
       else sumEmAberto += a_pagar_exib;
-      if (is_overdue) { qtdVencidos++; valorVencido += a_pagar_exib; }
+      if (is_overdue) { qtdVencidos++; valorVencido += ps ? ps.overdueTotal : a_pagar_exib; }
     }
 
     const sumTotal = sumMercadoria + sumFrete;

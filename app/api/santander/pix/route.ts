@@ -4,11 +4,13 @@ import crypto from "crypto";
 import axios from "axios";
 import QRCode from "qrcode";
 import { createClient } from "@supabase/supabase-js";
+import { assertNoInstallments, getPayableInstallment, lastChargeId, saveCharge } from "@/lib/installmentPayments";
 
 export const runtime = "nodejs";
 
 type Body = {
   orderId?: string;
+  installmentId?: string; // paga só esta parcela
   storeId?: string;
   value?: number | string;
   valor?: number | string;
@@ -371,15 +373,19 @@ export async function POST(req: Request) {
   try {
     const body = (await req.json()) as Body;
 
-    const orderId = String(body?.orderId || "").trim();
+    const supabase = getAdminSupabase();
+    const installmentId = String(body?.installmentId || "").trim();
+    const parcelInfo = installmentId ? await getPayableInstallment(supabase, installmentId) : null;
+    const orderId = parcelInfo ? parcelInfo.parcel.order_id : String(body?.orderId || "").trim();
+    if (!parcelInfo) await assertNoInstallments(supabase, orderId);
     const pedido = String(body?.pedido || orderId || "SEM_PEDIDO").trim();
 
-    const valor = toMoneyString(body?.value ?? body?.valor);
+    const valor = toMoneyString(parcelInfo ? parcelInfo.amount : body?.value ?? body?.valor);
     const nome = String(body?.payer?.name || body?.nome || "Cliente").trim();
     const cpf = onlyDigits(body?.payer?.cpf || body?.cpf);
 
     // ✅ mantém seu txid base como estava
-    const txidBase = buildTxid(orderId, pedido);
+    const txidBase = parcelInfo ? crypto.randomBytes(16).toString("hex") : buildTxid(orderId, pedido);
 
     // ✅ ÚNICA mudança fora do certificado: agora é async
     const httpsAgent = await buildHttpsAgent();
@@ -393,7 +399,7 @@ export async function POST(req: Request) {
         original: valor,
       },
       chave: PIX_KEY,
-      solicitacaoPagador: `Pedido ${pedido}`.slice(0, 140),
+      solicitacaoPagador: (parcelInfo ? `Parcela ${parcelInfo.parcel.number} - Pedido ${orderId}` : `Pedido ${pedido}`).slice(0, 140),
     };
 
     if (cpf && cpf.length === 11) {
@@ -404,14 +410,29 @@ export async function POST(req: Request) {
     }
 
     // ✅ aqui escolhe se reaproveita ou gera um novo depois que expirou
-    const supabase = getAdminSupabase();
-    const txid = await resolveTxidToUse({
-      supabase,
-      orderId,
-      fallbackTxid: txidBase,
-      httpsAgent,
-      token,
-    });
+    let txid = txidBase;
+    if (parcelInfo) {
+      // reaproveita o QR da parcela se ainda estiver ativo e com o mesmo valor
+      const last = await lastChargeId(supabase, "SANTANDER", installmentId);
+      const prev = last ? await getCobByTxid({ httpsAgent, token, txid: last }).catch(() => null) : null;
+      const prevStatus = String(prev?.status || "").toUpperCase();
+      const refunded = (prev?.pix ?? []).some((p: any) => p?.devolucoes?.length);
+      if (prevStatus === "CONCLUIDA" && !refunded) {
+        throw new Error("O pagamento desta parcela já foi recebido. Aguarde alguns minutos e recarregue a página.");
+      }
+      const endsAt = Date.parse(prev?.calendario?.criacao || "") + Number(prev?.calendario?.expiracao || 0) * 1000;
+      if (last && prevStatus === "ATIVA" && endsAt - Date.now() > 11 * 60000 && Number(prev?.valor?.original) === Number(valor)) {
+        txid = last;
+      }
+    } else {
+      txid = await resolveTxidToUse({
+        supabase,
+        orderId,
+        fallbackTxid: txidBase,
+        httpsAgent,
+        token,
+      });
+    }
 
     const cob = await createOrGetCob({
       httpsAgent,
@@ -447,7 +468,11 @@ export async function POST(req: Request) {
 
     const expiresAt = addSecondsToIso(createdAtIso, Number(cob?.calendario?.expiracao ?? 3600) || 3600);
 
-    if (orderId) {
+    if (parcelInfo) {
+      await saveCharge(supabase, {
+        gateway: "SANTANDER", paymentId: String(cob?.txid || txid), installmentId, orderId, amount: Number(valor),
+      });
+    } else if (orderId) {
       const { error: updateErr } = await supabase
         .from("orders")
         .update({

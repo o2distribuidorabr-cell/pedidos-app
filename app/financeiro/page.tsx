@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { Card, PageHeader, Select, StatCard, Input, Badge } from "@/app/components/ui";
 import PortalShell from "@/app/components/PortalShell";
+import { installmentDue, loadInstallments, round2, type Installment } from "@/lib/installments";
 
 type OrderRow = {
   id: string;
@@ -43,6 +44,9 @@ type FinanceSettingsRow = {
 
 type RowUi = {
   id: string;
+  key: string;
+  installment_id?: string;
+  installment_label?: string;
 
   status: string;
   logistic_status: OrderRow["logistic_status"];
@@ -577,7 +581,17 @@ export default function FinanceiroFranqueadoPage() {
     const feePct = Number(settings?.late_fee_percent ?? 0) || 0;
     const dailyPct = Number(settings?.daily_interest_percent ?? 0) || 0;
 
-    const ui: RowUi[] = orders.map((o) => {
+    let plans = new Map<string, Installment[]>();
+    try {
+      plans = await loadInstallments(supabase, orders.filter((o) => !o.is_paid).map((o) => o.id));
+    } catch (e) {
+      console.warn("parcelas:", e);
+      setMsg("As parcelas não carregaram. Recarregue a página.");
+      setRows([]);
+      return;
+    }
+
+    const ui: RowUi[] = orders.flatMap((o): RowUi[] => {
       const frete = o.delivery_mode === "FRETE" ? Number(o.freight_fee ?? 0) : 0;
 
       const viewTotal = totalsMap.get(o.id) ?? 0;
@@ -612,8 +626,9 @@ export default function FinanceiroFranqueadoPage() {
         a_pagar_com_encargos = Math.max(a_pagar + late_fee + late_interest, 0);
       }
 
-      return {
+      const base: RowUi = {
         id: o.id,
+        key: o.id,
         status: o.status,
         logistic_status: o.logistic_status,
         delivery_mode: o.delivery_mode,
@@ -639,9 +654,39 @@ export default function FinanceiroFranqueadoPage() {
 
         credit_balance: bal,
       };
+
+      const plan = plans.get(o.id);
+      if (!plan) return [base];
+
+      // Mercadoria, frete e crédito ficam só na 1ª linha, para não somar repetido.
+      return plan.map((p, i): RowUi => {
+        const d = installmentDue(p, { aplicar: applyCharges, multaPct: feePct / 100, jurosDiaPct: dailyPct / 100 });
+        const late = !p.is_paid && d.overdue;
+        return {
+          ...base,
+          key: p.id,
+          installment_id: p.id,
+          installment_label: `Parcela ${p.number} de ${plan.length}`,
+          mercadoria: i === 0 ? base.mercadoria : 0,
+          frete: i === 0 ? base.frete : 0,
+          total: i === 0 ? base.total : 0,
+          credit_applied: i === 0 ? base.credit_applied : 0,
+          a_pagar: p.is_paid ? round2(p.paid_amount ?? p.amount) : p.amount,
+          late_days: late ? d.days : 0,
+          late_fee: late ? d.multa : 0,
+          late_interest: late ? d.juros : 0,
+          a_pagar_com_encargos: p.is_paid ? round2(p.paid_amount ?? p.amount) : d.total,
+          is_paid: p.is_paid,
+          paid_at: p.paid_at,
+          payment_method: (p.payment_method as RowUi["payment_method"]) ?? base.payment_method,
+          due_date: p.due_date,
+          due_status: calcDueStatus(p.due_date, p.is_paid),
+        };
+      });
     });
 
-    const filtered = dueFilter === "all" ? ui : ui.filter((r) => r.due_status === dueFilter);
+    const byPaid = paidFilter === "unpaid" ? ui.filter((r) => !r.is_paid) : ui;
+    const filtered = dueFilter === "all" ? byPaid : byPaid.filter((r) => r.due_status === dueFilter);
     setRows(filtered);
   }
 
@@ -1054,6 +1099,7 @@ export default function FinanceiroFranqueadoPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             orderId: r.id,
+            installmentId: r.installment_id,
             pedido: r.id,
             storeId,
             value: amountFront,
@@ -1139,6 +1185,7 @@ export default function FinanceiroFranqueadoPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             orderId: r.id,
+            installmentId: r.installment_id,
             storeId,
             value: amountFront,
             description: `Pedido ${r.id}`,
@@ -1211,6 +1258,10 @@ export default function FinanceiroFranqueadoPage() {
 
         await startPolling(payId, "ASAAS", operationalExpiresAt);
         return;
+      }
+
+      if (r.installment_id) {
+        throw new Error("PIX de parcela ainda não funciona com o Mercado Pago. Fale com a O2 para pagar esta parcela.");
       }
 
       const resp = await fetch("/api/mp/pix", {
@@ -1365,10 +1416,13 @@ export default function FinanceiroFranqueadoPage() {
               ) : (
                 <div className="mt-5 space-y-3">
                   {vencidosLista.map((r) => (
-                    <div key={r.id} className="rounded-[22px] border border-red-200 bg-white p-4">
+                    <div key={r.key} className="rounded-[22px] border border-red-200 bg-white p-4">
                       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                         <div className="min-w-0">
                           <div className="font-mono text-xs text-slate-500">{r.id}</div>
+                          {r.installment_label ? (
+                            <div className="mt-1 text-xs font-semibold text-cyan-700">{r.installment_label}</div>
+                          ) : null}
                           <div className="mt-1 flex flex-wrap items-center gap-2">
                             <Badge tone="red">Vencido</Badge>
                             <span className="text-sm text-slate-700">
@@ -1413,10 +1467,13 @@ export default function FinanceiroFranqueadoPage() {
               ) : (
                 <div className="mt-5 space-y-3">
                   {proximosVencimentos.map((r) => (
-                    <div key={r.id} className="rounded-[22px] border border-amber-200 bg-white p-4">
+                    <div key={r.key} className="rounded-[22px] border border-amber-200 bg-white p-4">
                       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                         <div className="min-w-0">
                           <div className="font-mono text-xs text-slate-500">{r.id}</div>
+                          {r.installment_label ? (
+                            <div className="mt-1 text-xs font-semibold text-cyan-700">{r.installment_label}</div>
+                          ) : null}
                           <div className="mt-1 flex flex-wrap items-center gap-2">
                             <Badge tone="yellow">A vencer</Badge>
                             <span className="text-sm text-slate-700">
@@ -1572,12 +1629,15 @@ export default function FinanceiroFranqueadoPage() {
 
                         return (
                           <tr
-                            key={r.id}
+                            key={r.key}
                             className="cursor-pointer hover:bg-slate-50"
                             onClick={() => router.push(`/pedidos/${r.id}`)}
                           >
                             <td className="border-b border-slate-100 px-4 py-4 align-top">
                               <div className="font-mono text-xs text-slate-500">{r.id}</div>
+                          {r.installment_label ? (
+                            <div className="mt-1 text-xs font-semibold text-cyan-700">{r.installment_label}</div>
+                          ) : null}
                               <div className="mt-2 text-sm font-semibold text-slate-900">
                                 {fmtBR(r.created_at)}
                               </div>
@@ -1686,12 +1746,15 @@ export default function FinanceiroFranqueadoPage() {
 
                   return (
                     <div
-                      key={r.id}
+                      key={r.key}
                       className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="font-mono text-xs text-slate-500">{r.id}</div>
+                          {r.installment_label ? (
+                            <div className="mt-1 text-xs font-semibold text-cyan-700">{r.installment_label}</div>
+                          ) : null}
                           <div className="mt-2 flex flex-wrap gap-2">
                             <Badge tone={statusTone(r.status) as any}>{r.status}</Badge>
                             {dueBadge(r.due_status)}

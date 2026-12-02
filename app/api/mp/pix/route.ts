@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { createClient } from "@supabase/supabase-js";
+import { assertNoInstallments } from "@/lib/installmentPayments";
 
 export const runtime = "nodejs";
 
@@ -86,6 +87,9 @@ export async function POST(req: Request) {
     const supabase = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false },
     });
+
+    // pedido parcelado não pode ser cobrado pelo valor cheio
+    await assertNoInstallments(supabase, orderId);
 
     // 1) finance_settings
     const { data: fs, error: fsErr } = await supabase

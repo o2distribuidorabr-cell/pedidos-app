@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { getAdminUser, loginPasswordMatches } from "@/lib/adminAuth";
+import { loadInstallments } from "@/lib/installments";
 
 export const runtime = "nodejs";
 
@@ -27,40 +28,6 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-type AdminUser = { id: string; email: string };
-
-async function getAdminUser(request: Request): Promise<AdminUser | null> {
-  const auth = request.headers.get("authorization") ?? "";
-  const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  if (!token) return null;
-
-  const { data, error } = await supabaseAdmin.auth.getUser(token);
-  if (error || !data.user || !data.user.email) return null;
-
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select("role, approved, is_admin")
-    .eq("id", data.user.id)
-    .maybeSingle();
-
-  const p = profile as { role?: string | null; approved?: boolean | null; is_admin?: boolean | null } | null;
-  const isAdmin = !!p && (p.is_admin === true || (p.role === "admin" && p.approved === true));
-  return isAdmin ? { id: data.user.id, email: data.user.email } : null;
-}
-
-/** Confere a senha de login sem mexer na sessão de ninguém (cliente descartável). */
-async function loginPasswordMatches(email: string, password: string) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) throw new Error("Supabase não configurado.");
-
-  const checker = createClient(url, anonKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  const { data, error } = await checker.auth.signInWithPassword({ email, password });
-  return !error && !!data.session;
-}
-
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
@@ -82,6 +49,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     if (typeof body.is_paid !== "boolean") {
       return NextResponse.json({ ok: false, message: "Dados inválidos." }, { status: 400 });
+    }
+
+    // Pedido parcelado: a baixa é por parcela, senão pedido e parcelas ficam diferentes.
+    // Só deixa desfazer se o pedido foi pago inteiro por fora (ainda há parcela aberta).
+    const plan = (await loadInstallments(supabaseAdmin, [id])).get(id) ?? [];
+    if (plan.length && (body.is_paid || plan.every((p) => p.is_paid))) {
+      return NextResponse.json(
+        { ok: false, message: "Este pedido está parcelado. Use a área de Parcelas, na tela do pedido." },
+        { status: 409 }
+      );
     }
 
     const patch: Record<string, unknown> = { is_paid: body.is_paid };

@@ -13,6 +13,7 @@
 import https from "https";
 import axios from "axios";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { findInstallmentCharge, settleCharge } from "@/lib/installmentPayments";
 
 export const PIX_BASE = "https://trust-pix.santander.com.br";
 
@@ -323,7 +324,15 @@ export async function reconcileTxid(params: {
 }): Promise<ReconcileResult> {
   const { supabase, agent, token, txid } = params;
 
-  const order = params.order ?? (await resolveOrderByTxid(supabase, txid));
+  // PIX de uma parcela: baixa só a parcela, nunca o pedido inteiro.
+  const parcel = await findInstallmentCharge(supabase, "SANTANDER", txid);
+  let order = params.order ?? null;
+  if (parcel) {
+    const { data } = await supabase.from("orders").select("id,store_id").eq("id", parcel.orderId).maybeSingle();
+    order = (data as any) ?? { id: parcel.orderId, store_id: null };
+  } else if (!order) {
+    order = await resolveOrderByTxid(supabase, txid);
+  }
   const cob = await getCobByTxid(agent, token, txid);
   const info = interpretCob(cob);
 
@@ -379,6 +388,22 @@ export async function reconcileTxid(params: {
       amount: null,
       refunded: info.refundedAmount,
       note: refundNote,
+    };
+  }
+
+  if (parcel) {
+    const changed = await settleCharge(supabase, {
+      gateway: "SANTANDER", paymentId: txid, link: parcel, amount: info.paidAmount, paidAt: info.paidAt,
+    });
+    return {
+      txid,
+      orderId: order.id,
+      status: logStatus,
+      paid: true,
+      alreadyPaid: !changed,
+      amount: info.paidAmount,
+      refunded: info.refundedAmount,
+      note: "parcela",
     };
   }
 

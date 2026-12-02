@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { findInstallmentCharge, settleCharge, type ChargeLink } from "@/lib/installmentPayments";
 
 export const runtime = "nodejs";
 
@@ -126,6 +127,22 @@ export async function POST(req: Request) {
     let orderId: string | null = clean(existingLog?.order_id);
     let storeId: string | null = clean(existingLog?.store_id);
 
+    // Cobrança de uma parcela? A referência "parcela:<parcela>:<pedido>" cobre o
+    // caso do aviso chegar antes do registro.
+    let parcel: ChargeLink | null = await findInstallmentCharge(admin, "ASAAS", paymentId);
+    const ref = /^parcela:([0-9a-f-]{36}):([0-9a-f-]{36})$/i.exec(externalReference ?? "");
+    if (!parcel && ref) {
+      const { data: still, error: stillErr } = await admin
+        .from("order_installments").select("id").eq("id", ref[1]).maybeSingle();
+      if (stillErr) throw new Error(stillErr.message);
+      parcel = { orderId: ref[2], installmentId: still ? ref[1] : null };
+    }
+    if (parcel) {
+      orderId = parcel.orderId;
+      const { data: o } = await admin.from("orders").select("store_id").eq("id", orderId).maybeSingle();
+      storeId = clean(o?.store_id);
+    }
+
     // 2) fallback: usa externalReference = orderId
     if (!orderId && externalReference) {
       const { data: orderRow, error: orderFindError } = await admin
@@ -190,6 +207,11 @@ export async function POST(req: Request) {
     // 4) se o evento for de pagamento confirmado/recebido, baixa o pedido
     if (isPaidEvent(eventName, paymentStatus)) {
       const paidAt = normalizeAsaasPaidAt(body);
+
+      if (parcel) {
+        await settleCharge(admin, { gateway: "ASAAS", paymentId, link: parcel, amount, paidAt });
+        return NextResponse.json({ ok: true, action: "installment_paid", gateway: "ASAAS", orderId, paymentId });
+      }
 
       // Verifica se é cartão de crédito pelo payload do webhook OU pelo log salvo
       const isCreditCard =

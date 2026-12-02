@@ -108,6 +108,29 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // ── Fase 1b: PIX de parcelas ainda não baixados ──────────────────────────
+  if (!onlyOrderId) {
+    const { data: charges, error: cErr } = await supabase
+      .from("order_installment_charges")
+      .select("payment_id")
+      .eq("gateway", "SANTANDER")
+      .is("settled_at", null)
+      .gte("created_at", new Date(Date.now() - 2 * 86400000).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (cErr) console.warn("[reconcile] parcelas:", cErr.message);
+    for (const c of charges ?? []) {
+      const txid = String(c.payment_id);
+      try {
+        const r = await reconcileTxid({ supabase, agent, token, txid });
+        if (r.paid && !r.alreadyPaid) paid++;
+        results.push({ ...r, ok: true, phase: "parcela" });
+      } catch (e: any) {
+        results.push({ txid, ok: false, phase: "parcela", reason: String(e?.message || e) });
+      }
+    }
+  }
+
   // ── Fase 2: backfill do selo Santander em pedidos já pagos sem registro ──
   let backfilled = 0;
   if (!onlyOrderId) {

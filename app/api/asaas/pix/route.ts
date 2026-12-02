@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { assertNoInstallments, getPayableInstallment, saveCharge } from "@/lib/installmentPayments";
 
 export const runtime = "nodejs";
 
@@ -9,6 +10,7 @@ type PixBody = {
   dueDate?: string; // YYYY-MM-DD
   externalReference?: string;
   orderId?: string;
+  installmentId?: string; // paga só esta parcela
   storeId?: string;
 
   customer?: {
@@ -594,7 +596,21 @@ async function createPix(body: PixBody) {
   let resolvedDueDate = "";
   let pricingDebug: any = null;
 
-  if (body.orderId) {
+  const parcelInfo = body.installmentId ? await getPayableInstallment(getSupabaseAdmin(), body.installmentId) : null;
+
+  if (parcelInfo) {
+    resolvedStoreId = parcelInfo.storeId;
+    resolvedValue = parcelInfo.amount;
+    resolvedDueDate = normalizeDueDateNotPast(parcelInfo.parcel.due_date);
+    body = {
+      ...body,
+      orderId: parcelInfo.parcel.order_id,
+      description: `Parcela ${parcelInfo.parcel.number} - Pedido ${parcelInfo.parcel.order_id}`,
+      externalReference: `parcela:${parcelInfo.parcel.id}:${parcelInfo.parcel.order_id}`,
+    };
+    pricingDebug = { source: "installment", amountToCharge: parcelInfo.amount };
+  } else if (body.orderId) {
+    await assertNoInstallments(getSupabaseAdmin(), body.orderId);
     const calc = await calculateOrderAmountFromSystem(body.orderId, settings);
 
     resolvedStoreId = resolvedStoreId || calc.order.store_id;
@@ -670,6 +686,13 @@ async function createPix(body: PixBody) {
 
   if (!paymentId) {
     throw new Error("Cobrança criada, mas sem id retornado pelo Asaas.");
+  }
+
+  if (parcelInfo) {
+    await saveCharge(getSupabaseAdmin(), {
+      gateway: "ASAAS", paymentId: String(paymentId), installmentId: parcelInfo.parcel.id,
+      orderId: parcelInfo.parcel.order_id, amount: resolvedValue,
+    });
   }
 
   const qrResult = await asaasFetch(`/v3/payments/${paymentId}/pixQrCode`, {

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import https from "https";
 import axios from "axios";
 import { createClient } from "@supabase/supabase-js";
+import { findInstallmentCharge, settleCharge } from "@/lib/installmentPayments";
+import { interpretCob } from "@/lib/santanderPix";
 
 export const runtime = "nodejs";
 
@@ -254,7 +256,16 @@ export async function GET(req: Request) {
       paidAmount = Number.isFinite(original) ? original : null;
     }
 
-    if (paid && resolvedOrderId) {
+    // PIX de parcela: baixa só a parcela (nunca o pedido inteiro)
+    const parcel = await findInstallmentCharge(supabase, "SANTANDER", resolvedTxid);
+    if (parcel) {
+      const info = interpretCob(cob);
+      if (info.paid) {
+        await settleCharge(supabase, {
+          gateway: "SANTANDER", paymentId: resolvedTxid, link: parcel, amount: info.paidAmount, paidAt: info.paidAt,
+        });
+      }
+    } else if (paid && resolvedOrderId) {
       const updatePayload: Record<string, any> = {
         is_paid: true,
         paid_at: new Date().toISOString(),

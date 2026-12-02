@@ -6,6 +6,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { submitManualPayment, type ManualPaymentPatch } from "@/lib/manualPayment";
 import ManualPaymentModal from "@/app/components/ManualPaymentModal";
+import InstallmentsCard from "@/app/components/InstallmentsCard";
 
 import {
   PageHeader,
@@ -1913,6 +1914,16 @@ export default function AdmPedidoDetalhePage() {
             </div>
           </div>
         </div>
+
+        <InstallmentsCard
+          orderId={order.id}
+          orderStatus={order.status}
+          orderPaid={!!order.is_paid}
+          orderTotal={totalLiquido}
+          paymentMethod={order.payment_method}
+          disabled={saving || editMode}
+          onChanged={(o) => setOrder((prev) => (prev ? { ...prev, ...o, payment_method: o.payment_method as any } : prev))}
+        />
 
         <div className="grid gap-6 xl:grid-cols-2">
           <div className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:rounded-[30px] sm:p-5 md:p-6 print-section">

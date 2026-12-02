@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 
 import { PageHeader, Card, Select, Badge, Input, StatCard } from "@/app/components/ui";
+import { installmentDue, loadInstallments, summarizePlan, type Installment } from "@/lib/installments";
 import { RelatorioFinanceiro } from "./RelatorioFinanceiro";
 
 type StoreRow = { id: string; name: string | null };
@@ -70,7 +71,39 @@ type RowUi = {
   encargos: number;
   a_pagar_exib: number;
   credit_balance: number;
+  /** só em pedido parcelado ainda em aberto */
+  parcelas?: Installment[];
 };
+
+// Pedido parcelado vira uma linha por parcela: cards e relatório contam cada
+// parcela no seu vencimento, e o que já foi pago entra como pago.
+function expandParcelas(rows: RowUi[], calc: CalcParams): RowUi[] {
+  const today = ymdToday();
+  const soonLimit = addDaysYMD(3);
+  return rows.flatMap((r) => {
+    if (!r.parcelas) return [r];
+    return r.parcelas.map((p): RowUi => {
+      const d = installmentDue(p, calc, today);
+      return {
+        ...r,
+        id: `${r.id.slice(0, 5)}-${p.number}`,
+        due_date: p.due_date,
+        is_paid: p.is_paid,
+        paid_at: p.paid_at,
+        paid_amount: p.paid_amount,
+        is_overdue: !p.is_paid && d.overdue,
+        is_due_soon: !p.is_paid && p.due_date >= today && p.due_date <= soonLimit,
+        days_late: p.is_paid ? 0 : d.days,
+        multa: p.is_paid ? 0 : d.multa,
+        juros: p.is_paid ? 0 : d.juros,
+        encargos: p.is_paid ? 0 : d.multa + d.juros,
+        a_pagar_base: p.amount,
+        a_pagar_exib: p.is_paid ? (p.paid_amount ?? p.amount) : d.total,
+        parcelas: undefined,
+      };
+    });
+  });
+}
 
 const PAGE_SIZE = 50;
 
@@ -277,6 +310,15 @@ function AlertPanel({ tone, title, value, subtitle }: { tone: "red" | "yellow" |
 }
 
 // Tabela com scroll horizontal no TOPO, scroll vertical fixo e paginação
+function ParcelasInfo({ r }: { r: RowUi }) {
+  if (!r.parcelas) return null;
+  return (
+    <div className="text-xs font-normal text-slate-500">
+      {r.parcelas.filter((p) => p.is_paid).length}/{r.parcelas.length} parcelas pagas
+    </div>
+  );
+}
+
 function FinanceTable({ rows, onRowClick, viewMode, page, onPageChange, editingPaymentId, setEditingPaymentId, savingPaymentId, updatePaymentMethod, editingDueDateId, setEditingDueDateId, savingDueDateId, updateDueDate }: {
   rows: RowUi[];
   onRowClick: (id: string) => void;
@@ -432,7 +474,7 @@ function FinanceTable({ rows, onRowClick, viewMode, page, onPageChange, editingP
                 </div>
                 <div className={["rounded-[14px] p-2.5 text-center", r.is_paid ? "bg-emerald-50" : "bg-red-50"].join(" ")}>
                   <div className="text-xs text-slate-500">A pagar</div>
-                  <div className={["mt-1 text-sm font-semibold", r.is_paid ? "text-emerald-700" : "text-red-700"].join(" ")}>{money(r.a_pagar_exib)}</div>
+                  <div className={["mt-1 text-sm font-semibold", r.is_paid ? "text-emerald-700" : "text-red-700"].join(" ")}>{money(r.a_pagar_exib)}<ParcelasInfo r={r} /></div>
                 </div>
               </div>
 
@@ -535,7 +577,7 @@ function FinanceTable({ rows, onRowClick, viewMode, page, onPageChange, editingP
                     )}
                   </span>,
                   <span className="font-semibold text-slate-900 whitespace-nowrap">{money(r.total)}</span>,
-                  <span className="font-semibold text-slate-900 whitespace-nowrap">{money(r.a_pagar_exib)}</span>,
+                  <span className="font-semibold text-slate-900 whitespace-nowrap">{money(r.a_pagar_exib)}<ParcelasInfo r={r} /></span>,
                   <Badge tone={r.is_paid ? "green" : "red"}>{r.is_paid ? "Pago" : "Em aberto"}</Badge>,
                 ];
 
@@ -588,7 +630,7 @@ function FinanceTable({ rows, onRowClick, viewMode, page, onPageChange, editingP
                   <span className="whitespace-nowrap text-slate-700">{r.delivery_mode === "FRETE" ? money(r.frete) : "—"}</span>,
                   <span className="whitespace-nowrap font-semibold text-slate-900">{money(r.total)}</span>,
                   <span className="whitespace-nowrap text-slate-700">- {money(r.credit_applied)}</span>,
-                  <span className="whitespace-nowrap font-semibold text-slate-900">{money(r.a_pagar_exib)}</span>,
+                  <span className="whitespace-nowrap font-semibold text-slate-900">{money(r.a_pagar_exib)}<ParcelasInfo r={r} /></span>,
                   <Badge tone={r.is_paid ? "green" : "red"}>{r.is_paid ? "Pago" : "Em aberto"}</Badge>,
                   <span className="whitespace-nowrap text-slate-700">{fmtBR(r.paid_at)}</span>,
                   <span className="whitespace-nowrap font-semibold text-slate-900">{money(r.credit_balance)}</span>,
@@ -710,6 +752,11 @@ export default function AdmFinanceiroPage() {
   const [savingDueDateId, setSavingDueDateId] = useState<string | null>(null);
 
   async function updateDueDate(orderId: string, date: string) {
+    if (rows.some((r) => r.id === orderId && r.parcelas)) {
+      setMsg("Este pedido está parcelado. Altere o vencimento das parcelas na tela do pedido.");
+      setEditingDueDateId(null);
+      return;
+    }
     setSavingDueDateId(orderId);
     const value = date || null;
     const { error } = await supabase.from("orders").update({ due_date: value }).eq("id", orderId);
@@ -922,10 +969,19 @@ export default function AdmFinanceiroPage() {
       }
     }
 
+    let plans = new Map<string, Installment[]>();
+    try {
+      plans = await loadInstallments(supabase, orders.filter((o) => !o.is_paid).map((o) => o.id));
+    } catch (e) {
+      console.warn("loadFinance parcelas:", e);
+      setMsg("As parcelas não carregaram. Recarregue a página antes de confiar nos valores em aberto.");
+    }
+
     const storeMap = new Map<string, string>();
     for (const s of storeList) storeMap.set(s.id, s.name ?? s.id);
 
     const calcUse = calc ?? calcParamsFromCurrentState();
+    setCalcAplicado(calcUse);
     const { aplicar, multaPct, jurosDiaPct } = calcUse;
 
     let ui: RowUi[] = orders.map((o) => {
@@ -933,12 +989,14 @@ export default function AdmFinanceiroPage() {
       const mercadoria = totalsMap.get(o.id) ?? 0;
       const total = mercadoria + frete;
       const credit = Number(o.credit_applied ?? 0);
-      const a_pagar_base = Math.max(total - credit, 0);
+      const plan = plans.get(o.id);
+      const ps = plan ? summarizePlan(plan, calcUse, today) : null;
+      const a_pagar_base = ps ? ps.base : Math.max(total - credit, 0);
       const is_overdue = !!o.due_date && !o.is_paid && o.due_date < today;
       const is_due_soon = !!o.due_date && !o.is_paid && o.due_date >= today && o.due_date <= soonLimit;
       const days_late = is_overdue && o.due_date ? Math.max(daysBetweenYMD(o.due_date, today), 1) : 0;
-      const multa = aplicar && is_overdue ? a_pagar_base * multaPct : 0;
-      const juros = aplicar && is_overdue ? a_pagar_base * jurosDiaPct * days_late : 0;
+      const multa = ps ? ps.multa : aplicar && is_overdue ? a_pagar_base * multaPct : 0;
+      const juros = ps ? ps.juros : aplicar && is_overdue ? a_pagar_base * jurosDiaPct * days_late : 0;
       const encargos = multa + juros;
       const paid_amount_num = Number(o.paid_amount ?? 0) || 0;
       const a_pagar_exib = o.is_paid && paid_amount_num > 0 ? paid_amount_num : Math.max(a_pagar_base + encargos, 0);
@@ -955,6 +1013,7 @@ export default function AdmFinanceiroPage() {
         mercadoria, frete, total, credit_applied: credit, a_pagar_base,
         days_late, multa, juros, encargos, a_pagar_exib,
         credit_balance: balMap.get(o.store_id) ?? 0,
+        parcelas: plan,
       };
     });
 
@@ -1013,19 +1072,22 @@ export default function AdmFinanceiroPage() {
     setLoading(false);
   }
 
+  const [calcAplicado, setCalcAplicado] = useState<CalcParams>({ aplicar: false, multaPct: 0, jurosDiaPct: 0 });
+  const rowsParcelas = useMemo(() => expandParcelas(rows, calcAplicado), [rows, calcAplicado]);
+
   const resumo = useMemo(() => {
     const totalMercadoria = rows.reduce((a, r) => a + r.mercadoria, 0);
     const totalFrete = rows.reduce((a, r) => a + r.frete, 0);
     const totalTotal = rows.reduce((a, r) => a + r.total, 0);
     const totalCredito = rows.reduce((a, r) => a + r.credit_applied, 0);
-    const totalApagar = rows.reduce((a, r) => a + (!r.is_paid ? r.a_pagar_exib : 0), 0);
-    const totalPago = rows.reduce((a, r) => a + (r.is_paid ? r.a_pagar_exib : 0), 0);
-    const qtdVencidos = rows.filter((r) => r.is_overdue).length;
-    const qtdAVencer = rows.filter((r) => r.is_due_soon).length;
-    const valorVencido = rows.filter((r) => r.is_overdue).reduce((a, r) => a + (!r.is_paid ? r.a_pagar_exib : 0), 0);
-    const valorAVencer = rows.filter((r) => r.is_due_soon).reduce((a, r) => a + (!r.is_paid ? r.a_pagar_exib : 0), 0);
+    const totalApagar = rowsParcelas.reduce((a, r) => a + (!r.is_paid ? r.a_pagar_exib : 0), 0);
+    const totalPago = rowsParcelas.reduce((a, r) => a + (r.is_paid ? r.a_pagar_exib : 0), 0);
+    const qtdVencidos = rowsParcelas.filter((r) => r.is_overdue).length;
+    const qtdAVencer = rowsParcelas.filter((r) => r.is_due_soon).length;
+    const valorVencido = rowsParcelas.filter((r) => r.is_overdue).reduce((a, r) => a + (!r.is_paid ? r.a_pagar_exib : 0), 0);
+    const valorAVencer = rowsParcelas.filter((r) => r.is_due_soon).reduce((a, r) => a + (!r.is_paid ? r.a_pagar_exib : 0), 0);
     return { totalMercadoria, totalFrete, totalTotal, totalCredito, totalApagar, totalPago, totalAberto: totalApagar, qtdVencidos, qtdAVencer, valorVencido, valorAVencer };
-  }, [rows]);
+  }, [rows, rowsParcelas]);
 
   const storeFilteredList = useMemo(() => {
     const q = storeSearch.trim().toLowerCase();
@@ -1230,7 +1292,7 @@ export default function AdmFinanceiroPage() {
 
       {showRelatorio && (
         <RelatorioFinanceiro
-          rows={rows}
+          rows={rowsParcelas}
           onClose={() => setShowRelatorio(false)}
           filtroLabel={`Filtro ativo — ${rows.length} pedido(s)`}
         />
