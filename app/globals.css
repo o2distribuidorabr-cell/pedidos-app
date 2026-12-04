@@ -15,3 +15,18 @@ body {
   background: var(--background);
   color: var(--foreground);
 }
+
+/* celular: o iPhone dá zoom sozinho ao tocar num campo com letra menor que
+   16px e não volta mais (a tela fica "ampliada"). Com 16px isso não acontece. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
