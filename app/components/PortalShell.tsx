@@ -345,6 +345,10 @@ export default function PortalShell({
     router.refresh();
   }
 
+  // telas que no celular têm topo e barra de ação próprios
+  const ownMobileChrome =
+    pathname.startsWith("/adm/pedidos/") && pathname.split("/").filter(Boolean).length === 3;
+
   const pageTitle = (isAdminMode ? pageTitleFor(pathname) : null) ?? title;
 
   const bottomTabs: { label: string; href: string; icon: TabIconName }[] = isAdminMode
@@ -413,7 +417,7 @@ export default function PortalShell({
       </aside>
 
       <div className="min-h-screen">
-        <header className="sticky top-0 z-30 border-b border-transparent bg-white/95 backdrop-blur md:border-slate-200 md:bg-white/85">
+        <header className={`${ownMobileChrome ? "hidden md:block " : ""}sticky top-0 z-30 border-b border-transparent bg-white/95 backdrop-blur md:border-slate-200 md:bg-white/85`}>
           <div className="flex items-center justify-between gap-3 px-4 py-3 md:px-8 md:py-4">
             <div className="flex min-w-0 items-center gap-3">
               {/* celular: ícone simples */}
@@ -536,6 +540,7 @@ export default function PortalShell({
       </div>
 
       {/* celular: barra de navegação fixa embaixo */}
+      {ownMobileChrome ? null : (
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         <div className="grid" style={{ gridTemplateColumns: `repeat(${bottomTabs.length + 1}, minmax(0, 1fr))` }}>
           {bottomTabs.map((t) => {
@@ -564,6 +569,7 @@ export default function PortalShell({
           </button>
         </div>
       </nav>
+      )}
     </div>
   );
 }

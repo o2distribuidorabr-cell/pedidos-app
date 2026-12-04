@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { submitManualPayment, type ManualPaymentPatch } from "@/lib/manualPayment";
 import ManualPaymentModal from "@/app/components/ManualPaymentModal";
 import InstallmentsCard from "@/app/components/InstallmentsCard";
+import MobileOrderDetail from "./MobileOrderDetail";
 
 import {
   PageHeader,
@@ -1341,8 +1342,67 @@ export default function AdmPedidoDetalhePage() {
       ];
     }) ?? [];
 
+  function packText(it: ItemRow, qtyNum: number): string | null {
+    const dbPackQty = Number(it.products?.pack_qty ?? 0);
+    if (dbPackQty > 0) {
+      const unitLbl = (it.products?.unit ?? it.unit ?? "").toLowerCase().includes("kg") ? "kg" : "u";
+      const packUnit = it.products?.pack_unit || "cx";
+      return `${fmtNumBR(dbPackQty)}${unitLbl}/${packUnit} • ${packUnit.toUpperCase()}: ${fmtNumBR(Math.ceil(qtyNum / dbPackQty))}`;
+    }
+    const pack = getPackInfo(it.products?.name);
+    if (!pack) return null;
+    return `${packBaseText(pack)} • ${pack.packLabel.toUpperCase()}: ${fmtNumBR(ceilPacks(qtyNum, pack))}`;
+  }
+
+  const installmentsCard = (
+    <InstallmentsCard
+      orderId={order.id}
+      orderStatus={order.status}
+      orderPaid={!!order.is_paid}
+      orderTotal={totalLiquido}
+      paymentMethod={order.payment_method}
+      disabled={saving || editMode}
+      onChanged={(o) => setOrder((prev) => (prev ? { ...prev, ...o, payment_method: o.payment_method as any } : prev))}
+    />
+  );
+
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <>
+    <div className="no-print md:hidden">
+      <MobileOrderDetail
+        order={order}
+        items={items}
+        originalItems={originalItems}
+        store={storeInfo}
+        focusDoc={focusDoc}
+        focusRefreshing={focusRefreshing}
+        creditBalance={creditBalance}
+        totals={{ itens: totalItens, frete, credito: creditApplied, liquido: totalLiquido }}
+        msg={msg}
+        saving={saving}
+        editMode={editMode}
+        locked={lockedByLogistics}
+        itemEdits={itemEdits}
+        packText={(it, q) => packText(it as ItemRow, q)}
+        installments={installmentsCard}
+        onUpdate={(patch) => updateOrder(patch as Partial<OrderRow>)}
+        onTogglePaid={onTogglePaid}
+        onPaymentDate={(patch) => askPaymentPassword(patch as ManualPaymentPatch)}
+        onOpenCredit={openCreditModal}
+        onOpenSplit={openSplitModal}
+        onOpenDispatch={() => setDispatchModalOpen(true)}
+        onDelete={deleteThisOrder}
+        onPrint={handlePrint}
+        onReload={() => loadAll(order.id)}
+        onRefreshNfe={refreshFocusStatus}
+        onSetQty={setItemQty}
+        onToggleRemove={toggleRemoveItem}
+        onCancelEdit={cancelEdits}
+        onSaveEdit={saveEdits}
+      />
+    </div>
+
+    <div className="desktop-detail space-y-4 max-md:hidden sm:space-y-6">
       <style jsx global>{`
         @page {
           size: A4 portrait;
@@ -1504,6 +1564,10 @@ export default function AdmPedidoDetalhePage() {
 
           .screen-table-wrap {
             display: none !important;
+          }
+
+          .desktop-detail {
+            display: block !important;
           }
         }
       `}</style>
@@ -1915,15 +1979,7 @@ export default function AdmPedidoDetalhePage() {
           </div>
         </div>
 
-        <InstallmentsCard
-          orderId={order.id}
-          orderStatus={order.status}
-          orderPaid={!!order.is_paid}
-          orderTotal={totalLiquido}
-          paymentMethod={order.payment_method}
-          disabled={saving || editMode}
-          onChanged={(o) => setOrder((prev) => (prev ? { ...prev, ...o, payment_method: o.payment_method as any } : prev))}
-        />
+        <div className="hidden md:block">{installmentsCard}</div>
 
         <div className="grid gap-6 xl:grid-cols-2">
           <div className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:rounded-[30px] sm:p-5 md:p-6 print-section">
@@ -2248,6 +2304,8 @@ export default function AdmPedidoDetalhePage() {
         ) : null}
       </div>
 
+    </div>
+
       {/* Modal: escolha de provedor para saída para entrega */}
       {dispatchModalOpen && order ? (
         <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/45 p-3 sm:items-center"
@@ -2439,6 +2497,6 @@ export default function AdmPedidoDetalhePage() {
           </div>
         </div>
       ) : null}
-    </div>
+    </>
   );
 }
