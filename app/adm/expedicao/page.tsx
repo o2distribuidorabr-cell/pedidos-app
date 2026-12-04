@@ -26,6 +26,11 @@ import {
   shortCode,
   type MTone,
 } from "@/app/components/mobileUi";
+import {
+  DeskHeader, DeskRefreshButton, DeskNotice, DeskKpis, DeskTabs, DeskCard, DeskSearch, DeskTable, DeskEmpty, DeskPill,
+  DeskRowMenu, DeskPager, DIcon, dIcons, deskPaginate, deskSelectCls, deskBtnPrimary, deskBtnOutline, deskBtnSecondary,
+  deskTdCls, deskTrCls, type DeskPillTone,
+} from "@/app/components/desk";
 
 type UnifiedLogisticStatus =
   | "RECEBIDO"
@@ -376,6 +381,7 @@ export default function AdmExpedicaoPage() {
   // só visual (celular): folhas de filtros e de ações do pedido
   const [mFilterOpen, setMFilterOpen] = useState(false);
   const [mActionOrder, setMActionOrder] = useState<OrderRow | null>(null);
+  const [dPage, setDPage] = useState(1); // computador: página da tabela
 
   useEffect(() => {
     (async () => {
@@ -1119,251 +1125,201 @@ export default function AdmExpedicaoPage() {
         </MSheet>
       </div>
 
-      {/* ===== Computador (layout original) ===== */}
-      <div className="hidden space-y-5 md:block">
-      <PageHeader
-        title="Expedição"
-        subtitle="Fila operacional simples, rápida e pensada para uso no celular"
-        right={
-          <div className="flex flex-wrap gap-2">
-            {selectionMode ? (
-              <>
-                <SecondaryActionButton onClick={exitSelectionMode}>
-                  Cancelar seleção
-                </SecondaryActionButton>
-                <PrimaryActionButton
-                  tone="violet"
-                  disabled={selectedIds.size < 2}
-                  onClick={() => setRouteModalOpen(true)}
-                >
-                  Criar rota ({selectedIds.size} pedidos)
-                </PrimaryActionButton>
-              </>
-            ) : (
-              <>
-                <SecondaryActionButton onClick={() => setSelectionMode(true)}>
-                  Selecionar pedidos para rota
-                </SecondaryActionButton>
-                <SecondaryActionButton onClick={() => router.push("/adm/expedicao/mapa-separacao")}>
-                  Mapa de separação
-                </SecondaryActionButton>
-                <SecondaryActionButton onClick={loadOrders}>Atualizar</SecondaryActionButton>
-              </>
-            )}
+      {/* ===== Computador (layout novo) ===== */}
+      <div className="hidden space-y-6 md:block">
+        <DeskHeader
+          title="Expedição"
+          subtitle="Fila de pedidos para separar e despachar."
+          actions={selectionMode ? (
+            <>
+              <button type="button" onClick={exitSelectionMode} className={deskBtnSecondary}>Cancelar seleção</button>
+              <button type="button" disabled={selectedIds.size < 2} onClick={() => setRouteModalOpen(true)}
+                className="flex h-12 items-center gap-2 rounded-xl bg-violet-600 px-5 text-[16px] font-semibold text-white hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-40">
+                <DIcon>{dIcons.map}</DIcon>
+                Criar rota ({selectedIds.size})
+              </button>
+            </>
+          ) : (
+            <>
+              <DeskRefreshButton onClick={loadOrders} loading={loading} />
+              <button type="button" onClick={() => router.push("/adm/expedicao/mapa-separacao")} className={deskBtnOutline}>
+                <DIcon>{dIcons.layers}</DIcon>
+                Mapa de separação
+              </button>
+              <button type="button" onClick={() => setSelectionMode(true)} className={deskBtnPrimary}>
+                <DIcon>{dIcons.map}</DIcon>
+                Montar rota
+              </button>
+            </>
+          )}
+        />
+
+        {msg ? <DeskNotice tone="blue">{msg}</DeskNotice> : null}
+
+        {createdRouteToken && routeLink ? (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+            <div className="text-[18px] font-bold text-emerald-900">Rota criada com sucesso!</div>
+            <div className="mt-1 text-[15px] text-emerald-800">Envie o link abaixo para o motorista:</div>
+            <div className="mt-3 break-all rounded-xl border border-emerald-200 bg-white px-4 py-3 text-[15px] font-semibold text-slate-900">{routeLink}</div>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button type="button" onClick={() => navigator.clipboard.writeText(routeLink)}
+                className="flex h-11 items-center rounded-xl bg-emerald-600 px-5 text-[15px] font-semibold text-white hover:bg-emerald-700">Copiar link</button>
+              <a href={`https://wa.me/?text=${encodeURIComponent(`Sua rota de entregas: ${routeLink}`)}`} target="_blank" rel="noreferrer"
+                className="flex h-11 items-center rounded-xl border border-emerald-300 bg-white px-5 text-[15px] font-semibold text-emerald-700 hover:bg-emerald-50">Enviar pelo WhatsApp</a>
+              <button type="button" onClick={() => setCreatedRouteToken(null)}
+                className="flex h-11 items-center rounded-xl border border-slate-200 bg-white px-5 text-[15px] font-semibold text-slate-600 hover:bg-slate-50">Fechar</button>
+            </div>
           </div>
-        }
-      />
+        ) : null}
 
-      {msg ? (
-        <Card>
-          <div className="whitespace-pre-wrap text-sm text-slate-700">{msg}</div>
-        </Card>
-      ) : null}
+        {selectionMode ? (
+          <DeskNotice tone="blue">
+            <b>Montando rota:</b> marque os pedidos na tabela ({selectedIds.size} selecionado{selectedIds.size === 1 ? "" : "s"}). Escolha pelo menos 2 e clique em “Criar rota”.
+          </DeskNotice>
+        ) : null}
 
-      {/* Rota criada com sucesso */}
-      {createdRouteToken && routeLink ? (
-        <div className="rounded-[26px] border border-green-200 bg-green-50 p-4 shadow-sm">
-          <div className="text-sm font-semibold text-green-900">✅ Rota criada com sucesso!</div>
-          <div className="mt-2 text-sm text-green-700">
-            Envie o link abaixo para o motorista:
-          </div>
-          <div className="mt-2 rounded-[18px] border border-green-200 bg-white p-3 text-sm font-semibold text-slate-900 break-all">
-            {routeLink}
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => navigator.clipboard.writeText(routeLink)}
-              className="inline-flex h-10 items-center justify-center rounded-[14px] bg-green-600 px-4 text-sm font-semibold text-white transition hover:bg-green-700"
-            >
-              Copiar link
-            </button>
-            <a
-              href={`https://wa.me/?text=${encodeURIComponent(`Sua rota de entregas: ${routeLink}`)}`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-10 items-center justify-center rounded-[14px] border border-green-200 bg-white px-4 text-sm font-semibold text-green-700 transition hover:bg-green-50"
-            >
-              Enviar pelo WhatsApp
-            </a>
-            <button
-              type="button"
-              onClick={() => setCreatedRouteToken(null)}
-              className="inline-flex h-10 items-center justify-center rounded-[14px] border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
-            >
-              Fechar
-            </button>
-          </div>
-        </div>
-      ) : null}
+        {(() => {
+          const today = todayYMD();
+          const base = orders.filter((o) => {
+            const q = search.trim().toLowerCase();
+            const matchText = !q || o.id.toLowerCase().includes(q) || (o.stores?.name || "").toLowerCase().includes(q);
+            const matchMode = filterDeliveryMode === "all" ? true : (o.delivery_mode ?? "") === filterDeliveryMode;
+            const f = o.delivery_forecast ?? "";
+            const matchF = filterForecast === "all" ? true : filterForecast === "today" ? f === today : filterForecast === "late" ? !!f && f < today : filterForecast === "empty" ? !f : true;
+            return matchText && matchMode && matchF;
+          });
+          const byStatus = (s: string) => base.filter((o) => (o.logistic_status ?? "RECEBIDO") === s).length;
+          const paged = deskPaginate(filtered, dPage, 20);
+          const pillTone = (t: MTone): DeskPillTone => (t === "yellow" ? "amber" : t);
 
-      {selectionMode ? (
-        <div className="rounded-[26px] border border-violet-200 bg-violet-50 p-4 shadow-sm">
-          <div className="text-sm font-semibold text-violet-900">
-            Modo de seleção ativo — {selectedIds.size} pedido(s) selecionado(s)
-          </div>
-          <div className="mt-1 text-sm text-violet-700">
-            Toque nos pedidos abaixo para selecioná-los. Selecione pelo menos 2 para criar uma rota.
-          </div>
-        </div>
-      ) : null}
+          return (
+            <>
+              <DeskKpis items={[
+                { label: "Pedidos na fila", value: String(counts.total), icon: dIcons.box, tone: "cyan" },
+                { label: "Previsão para hoje", value: String(counts.hoje), icon: dIcons.clock, tone: "blue", onClick: () => { setFilterForecast(filterForecast === "today" ? "all" : "today"); setDPage(1); }, active: filterForecast === "today" },
+                { label: "Atrasados", value: String(counts.atrasados), icon: dIcons.alert, tone: counts.atrasados > 0 ? "red" : "slate", onClick: () => { setFilterForecast(filterForecast === "late" ? "all" : "late"); setDPage(1); }, active: filterForecast === "late" },
+              ]} />
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <SummaryBox title="Fila" value={String(counts.total)} />
-        <SummaryBox title="Recebidos" value={String(counts.recebido)} />
-        <SummaryBox title="Separação" value={String(counts.separacao)} />
-        <SummaryBox title="Em rota" value={String(counts.rota)} />
-        <SummaryBox title="Hoje" value={String(counts.hoje)} />
-        <SummaryBox title="Atrasados" value={String(counts.atrasados)} />
-      </div>
+              <DeskTabs value={filterLogistic} onChange={(v) => { setFilterLogistic(v); setDPage(1); }} tabs={[
+                { id: "all", label: "Todos", count: base.length },
+                { id: "RECEBIDO", label: "Recebidos", count: byStatus("RECEBIDO") },
+                { id: "EM_SEPARACAO", label: "Em separação", count: byStatus("EM_SEPARACAO") },
+                { id: "SAIU_PARA_ENTREGA", label: "Em rota", count: byStatus("SAIU_PARA_ENTREGA") },
+              ]} />
 
-      <div className="rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <Input label="Buscar" placeholder="Pedido ou loja" value={search} onChange={setSearch} />
-          <Select label="Status logístico" value={filterLogistic} onChange={setFilterLogistic}
-            options={[{ value: "all", label: "Todos" }, { value: "RECEBIDO", label: "Recebido" }, { value: "EM_SEPARACAO", label: "Em separação" }, { value: "SAIU_PARA_ENTREGA", label: "Saiu para entrega" }]} />
-          <Select label="Entrega" value={filterDeliveryMode} onChange={setFilterDeliveryMode}
-            options={[{ value: "all", label: "Todas" }, { value: "FRETE", label: "Frete" }, { value: "RETIRADA", label: "Retirada" }]} />
-          <Select label="Previsão" value={filterForecast} onChange={setFilterForecast}
-            options={[{ value: "all", label: "Todas" }, { value: "today", label: "Hoje" }, { value: "late", label: "Atrasadas" }, { value: "empty", label: "Sem previsão" }]} />
-        </div>
-      </div>
-
-      {loading ? (
-        <Card>Carregando...</Card>
-      ) : filtered.length === 0 ? (
-        <Card><div className="text-sm text-slate-600">Nenhum pedido pendente na fila de expedição.</div></Card>
-      ) : (
-        <div className="space-y-4">
-          {filtered.map((order) => {
-            const currentStatus = order.logistic_status ?? "RECEBIDO";
-            const saving = savingId === order.id;
-            const printing = printingId === order.id;
-            const agg = itemAggMap[order.id];
-            const today = todayYMD();
-            const forecastLate = !!order.delivery_forecast && order.delivery_forecast < today && currentStatus !== "ENTREGUE";
-            const forecastToday = order.delivery_forecast === today;
-            const isSelected = selectedIds.has(order.id);
-
-            return (
-              <div
-                key={order.id}
-                onClick={selectionMode ? () => toggleSelection(order.id) : undefined}
-                className={[
-                  "rounded-[26px] border bg-white p-4 shadow-sm transition",
-                  selectionMode ? "cursor-pointer" : "",
-                  isSelected ? "border-violet-400 bg-violet-50 ring-2 ring-violet-300"
-                    : forecastLate ? "border-red-200"
-                    : forecastToday ? "border-cyan-200"
-                    : "border-slate-200",
-                ].join(" ")}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex items-start gap-3">
-                    {selectionMode ? (
-                      <div className={["mt-1 h-5 w-5 shrink-0 rounded-full border-2 transition", isSelected ? "border-violet-500 bg-violet-500" : "border-slate-300"].join(" ")}>
-                        {isSelected ? <span className="flex h-full w-full items-center justify-center text-white text-xs">✓</span> : null}
-                      </div>
-                    ) : null}
-                    <div>
-                      <div className="break-all text-sm font-semibold text-slate-900">
-                        Pedido {order.id}
-                      </div>
-                      <div className="mt-1 text-sm text-slate-600">
-                        {order.stores?.name || "Loja não identificada"}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col items-end gap-2">
-                    <Badge tone={logisticTone(currentStatus)}>{logisticLabel(currentStatus)}</Badge>
-                    {forecastLate ? <Badge tone="red">Atrasado</Badge> : forecastToday ? <Badge tone="blue">Hoje</Badge> : null}
-                  </div>
+              <DeskCard pad="p-5">
+                <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3">
+                  <DeskSearch value={search} onChange={(v) => { setSearch(v); setDPage(1); }} placeholder="Buscar pedido ou loja" />
+                  <select value={filterDeliveryMode} onChange={(e) => { setFilterDeliveryMode(e.target.value); setDPage(1); }} className={deskSelectCls}>
+                    <option value="all">Todas as entregas</option>
+                    <option value="FRETE">Frete</option>
+                    <option value="RETIRADA">Retirada</option>
+                  </select>
+                  <select value={filterForecast} onChange={(e) => { setFilterForecast(e.target.value); setDPage(1); }} className={deskSelectCls}>
+                    <option value="all">Todas as previsões</option>
+                    <option value="today">Hoje</option>
+                    <option value="late">Atrasadas</option>
+                    <option value="empty">Sem previsão</option>
+                  </select>
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                  <div className="rounded-[18px] bg-slate-50 p-3">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Criado</div>
-                    <div className="mt-1 font-semibold text-slate-900">{fmtDT(order.created_at)}</div>
-                  </div>
-                  <div className="rounded-[18px] bg-slate-50 p-3">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Aprovado</div>
-                    <div className="mt-1 font-semibold text-slate-900">{fmtDT(order.approved_at)}</div>
-                  </div>
-                  <div className="rounded-[18px] bg-slate-50 p-3">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Tipo entrega</div>
-                    <div className="mt-1 font-semibold text-slate-900">{deliveryModeLabel(order.delivery_mode)}</div>
-                  </div>
-                  <div className="rounded-[18px] bg-slate-50 p-3">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Frete</div>
-                    <div className="mt-1 font-semibold text-slate-900">{fmtBRL(order.freight_fee)}</div>
-                  </div>
-                  <div className="rounded-[18px] bg-slate-50 p-3">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Itens</div>
-                    <div className="mt-1 font-semibold text-slate-900">{agg?.lines ?? 0} linha(s)</div>
-                  </div>
-                  <div className="rounded-[18px] bg-slate-50 p-3">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Valor produtos</div>
-                    <div className="mt-1 font-semibold text-slate-900">{fmtBRL(agg?.value_total ?? 0)}</div>
-                  </div>
+                <div className="mt-4">
+                  {loading ? (
+                    <DeskEmpty>Carregando pedidos…</DeskEmpty>
+                  ) : filtered.length === 0 ? (
+                    <DeskEmpty>Nenhum pedido pendente na fila de expedição.</DeskEmpty>
+                  ) : (
+                    <>
+                      <DeskTable minWidth={860} headers={[...(selectionMode ? [""] : []), "Pedido / Loja", "Entrega", "Itens", "Previsão", "Status", "Ação"]}>
+                        {paged.rows.map((order) => {
+                          const currentStatus = order.logistic_status ?? "RECEBIDO";
+                          const saving = savingId === order.id;
+                          const printing = printingId === order.id;
+                          const agg = itemAggMap[order.id];
+                          const forecastLate = !!order.delivery_forecast && order.delivery_forecast < today && currentStatus !== "ENTREGUE";
+                          const forecastToday = order.delivery_forecast === today;
+                          const isSelected = selectedIds.has(order.id);
+                          const isPickup = order.delivery_mode === "RETIRADA";
+                          const generating = generatingPickupId === order.id;
+
+                          let primary: { label: string; run: () => void; solid: boolean; disabled: boolean };
+                          if (currentStatus === "RECEBIDO") {
+                            primary = isPickup
+                              ? { label: generating ? "Gerando…" : "Iniciar separação", run: () => handleGeneratePickupCode(order), solid: true, disabled: saving || generating }
+                              : { label: "Iniciar separação", run: () => updateOrder(order.id, { logistic_status: "EM_SEPARACAO" }, "Em separação."), solid: true, disabled: saving };
+                          } else if (currentStatus === "EM_SEPARACAO" && !isPickup) {
+                            primary = { label: "Sair para entrega", run: () => openDispatchChooser(order), solid: true, disabled: saving };
+                          } else {
+                            primary = { label: "Ver pedido", run: () => router.push(`/adm/expedicao/pedido/${order.id}`), solid: false, disabled: saving };
+                          }
+
+                          return (
+                            <tr key={order.id} onClick={selectionMode ? () => toggleSelection(order.id) : undefined}
+                              className={[deskTrCls, selectionMode ? "cursor-pointer" : "", isSelected ? "bg-violet-50/70" : forecastLate ? "bg-red-50/40" : ""].join(" ")}>
+                              {selectionMode ? (
+                                <td className={deskTdCls + " w-10"}>
+                                  <span className={["grid h-6 w-6 place-items-center rounded-md border-2 text-[13px] text-white", isSelected ? "border-violet-600 bg-violet-600" : "border-slate-300 bg-white"].join(" ")}>{isSelected ? "✓" : ""}</span>
+                                </td>
+                              ) : null}
+                              <td className={deskTdCls}>
+                                <button type="button" onClick={() => { if (!selectionMode) router.push(`/adm/expedicao/pedido/${order.id}`); }} className="group block text-left">
+                                  <span className="block font-bold text-slate-900 group-hover:text-cyan-700">{order.stores?.name || "Loja não identificada"}</span>
+                                  <span className="block text-[13px] text-slate-500">Pedido {shortCode(order.id)} · criado {mShortDT(order.created_at)}</span>
+                                </button>
+                                {order.notes ? <div className="mt-1 max-w-[300px] truncate text-[13px] text-slate-500" title={order.notes}><b className="font-semibold text-slate-600">Obs.:</b> {order.notes}</div> : null}
+                              </td>
+                              <td className={deskTdCls + " text-slate-700"}>
+                                <div className="whitespace-nowrap">{deliveryModeLabel(order.delivery_mode)}</div>
+                                {order.delivery_mode === "FRETE" && Number(order.freight_fee) > 0 ? <div className="text-[13px] text-slate-500">Frete {fmtBRL(order.freight_fee)}</div> : null}
+                              </td>
+                              <td className={deskTdCls}>
+                                <div className="whitespace-nowrap font-semibold text-slate-900">{fmtBRL(agg?.value_total ?? 0)}</div>
+                                <div className="text-[13px] text-slate-500">{agg?.lines ?? 0} {(agg?.lines ?? 0) === 1 ? "item" : "itens"}</div>
+                              </td>
+                              <td className={deskTdCls} onClick={(e) => e.stopPropagation()}>
+                                <input type="date" value={order.delivery_forecast ?? ""} disabled={saving || selectionMode}
+                                  onChange={(e) => updateOrder(order.id, { delivery_forecast: e.target.value || null }, "Previsão atualizada.")}
+                                  className={["h-10 w-[150px] rounded-lg border bg-white px-2 text-[14px] text-slate-900 outline-none focus:border-cyan-500 disabled:opacity-50", forecastLate ? "border-red-300" : "border-slate-200"].join(" ")} />
+                              </td>
+                              <td className={deskTdCls}>
+                                <div className="flex flex-col items-start gap-1.5">
+                                  <DeskPill tone={pillTone(mLogisticTone(currentStatus))}>{logisticLabel(currentStatus)}</DeskPill>
+                                  {forecastLate ? <DeskPill tone="red">Atrasado</DeskPill> : forecastToday ? <DeskPill tone="blue">Hoje</DeskPill> : null}
+                                  {isPickup && currentStatus === "EM_SEPARACAO" ? <span className="text-[13px] text-cyan-700" title="O cliente confirma a retirada pelo portal; o pedido sai da lista sozinho.">Código de retirada gerado</span> : null}
+                                </div>
+                              </td>
+                              <td className={deskTdCls} onClick={(e) => e.stopPropagation()}>
+                                {selectionMode ? null : (
+                                  <div className="flex items-center gap-1">
+                                    <button type="button" disabled={primary.disabled} onClick={primary.run}
+                                      className={["flex h-10 w-[150px] items-center justify-center rounded-xl px-3 text-[14px] font-semibold disabled:opacity-40",
+                                        primary.solid ? "bg-cyan-600 text-white hover:bg-cyan-700" : "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50"].join(" ")}>
+                                      {primary.label}
+                                    </button>
+                                    <DeskRowMenu items={[
+                                      { label: "Ver pedido", onClick: () => router.push(`/adm/expedicao/pedido/${order.id}`) },
+                                      { label: printing ? "Preparando…" : "Imprimir pedido", onClick: () => handlePrintOrder(order), disabled: saving || printing },
+                                      { label: "Marcar como recebido", onClick: () => updateOrder(order.id, { logistic_status: "RECEBIDO" }, "Marcado como recebido."), disabled: saving },
+                                      isPickup
+                                        ? { label: currentStatus === "EM_SEPARACAO" ? "Em separação (código gerado)" : "Em separação + código de retirada", onClick: () => handleGeneratePickupCode(order), disabled: saving || generating || currentStatus === "EM_SEPARACAO" }
+                                        : { label: "Marcar em separação", onClick: () => updateOrder(order.id, { logistic_status: "EM_SEPARACAO" }, "Em separação."), disabled: saving },
+                                      ...(!isPickup ? [{ label: "Sair para entrega", onClick: () => openDispatchChooser(order), disabled: saving }] : []),
+                                    ]} />
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </DeskTable>
+                      <DeskPager page={paged.page} pages={paged.pages} total={filtered.length} shown={paged.rows.length} label="pedidos" onPage={setDPage} />
+                    </>
+                  )}
                 </div>
-
-                {!selectionMode ? (
-                  <>
-                    <div className="mt-4">
-                      <div>
-                        <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Previsão de entrega</label>
-                        <input type="date" value={order.delivery_forecast ?? ""}
-                          onChange={(e) => updateOrder(order.id, { delivery_forecast: e.target.value || null }, "Previsão atualizada.")}
-                          disabled={saving}
-                          className="h-11 w-full rounded-[18px] border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-slate-300 disabled:bg-slate-50" />
-                        <div className="mt-1 text-xs text-slate-500">Atual: {fmtDate(order.delivery_forecast)}</div>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-6">
-                      <SecondaryActionButton fullWidth disabled={saving} onClick={() => router.push(`/adm/expedicao/pedido/${order.id}`)}>Ver pedido</SecondaryActionButton>
-                      <SecondaryActionButton fullWidth disabled={saving || printing} onClick={() => handlePrintOrder(order)}>{printing ? "Preparando..." : "Imprimir"}</SecondaryActionButton>
-                      <SecondaryActionButton fullWidth disabled={saving} onClick={() => updateOrder(order.id, { logistic_status: "RECEBIDO" }, "Marcado como recebido.")}>Recebido</SecondaryActionButton>
-                      {order.delivery_mode === "RETIRADA" ? (
-                        /* RETIRADA: marca em separação E gera código em um único clique */
-                        <PrimaryActionButton tone="amber" fullWidth
-                          disabled={saving || generatingPickupId === order.id || order.logistic_status === "EM_SEPARACAO"}
-                          onClick={() => handleGeneratePickupCode(order)}>
-                          {generatingPickupId === order.id ? "Gerando..." : order.logistic_status === "EM_SEPARACAO" ? "✓ Em separação" : "Em separação"}
-                        </PrimaryActionButton>
-                      ) : (
-                        /* FRETE: marca em separação via set-status */
-                        <PrimaryActionButton tone="amber" fullWidth disabled={saving} onClick={() => updateOrder(order.id, { logistic_status: "EM_SEPARACAO" }, "Em separação.")}>Em separação</PrimaryActionButton>
-                      )}
-
-                      {order.delivery_mode !== "RETIRADA" ? (
-                        /* FRETE: botão de saída para entrega com modal de provedor */
-                        <PrimaryActionButton fullWidth disabled={saving} onClick={() => openDispatchChooser(order)}>
-                          Sair para entrega
-                        </PrimaryActionButton>
-                      ) : null}
-                    </div>
-
-                    {order.delivery_mode === "RETIRADA" && order.logistic_status === "EM_SEPARACAO" ? (
-                      <div className="mt-3 rounded-[14px] border border-cyan-100 bg-cyan-50 p-3 text-xs text-cyan-700">
-                        🔐 Código de retirada gerado — o cliente já pode confirmar em <b>Pedidos → Acompanhar entrega</b> no portal. Quando confirmar, o pedido sairá automaticamente desta lista.
-                      </div>
-                    ) : null}
-
-                    {order.notes ? (
-                      <div className="mt-4 rounded-[18px] border border-slate-200 bg-slate-50 p-3">
-                        <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Observações</div>
-                        <div className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{order.notes}</div>
-                      </div>
-                    ) : null}
-                  </>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-      )}
+              </DeskCard>
+            </>
+          );
+        })()}
       </div>
 
       {/* Modal: criar rota */}

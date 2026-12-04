@@ -5,6 +5,36 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 
 import { PageHeader, Card, Input, Select, Badge, StatCard } from "@/app/components/ui";
+import {
+  DeskHeader, DeskRefreshButton, DeskNotice, DeskKpis, DeskTabs, DeskCard, DeskSearch, DeskTable, DeskEmpty, DeskPill,
+  DeskRowMenu, DeskPager, DeskField, DeskBottomBar, DIcon, dIcons, deskPaginate, deskSelectCls, deskInputCls,
+  deskBtnPrimary, deskBtnSecondary, deskLink, deskTdCls, deskTrCls,
+} from "@/app/components/desk";
+
+const D_PACK_OPTIONS = [
+  { value: "cx", label: "Caixa (cx)" },
+  { value: "pct", label: "Pacote (pct)" },
+  { value: "fardo", label: "Fardo" },
+  { value: "balde", label: "Balde" },
+  { value: "frasco", label: "Frasco" },
+  { value: "vidro", label: "Vidro" },
+  { value: "rolo", label: "Rolo" },
+  { value: "saco", label: "Saco" },
+  { value: "lata", label: "Lata" },
+  { value: "un", label: "Unidade (un)" },
+];
+const D_ORIGIN_OPTIONS = [
+  { value: "", label: "—" },
+  { value: "0", label: "0 - Nacional" },
+  { value: "1", label: "1 - Estrangeira (importação direta)" },
+  { value: "2", label: "2 - Estrangeira (adquirida no mercado interno)" },
+  { value: "3", label: "3 - Nacional (conteúdo importação > 40%)" },
+  { value: "4", label: "4 - Nacional (produção conforme processos)" },
+  { value: "5", label: "5 - Nacional (conteúdo importação <= 40%)" },
+  { value: "6", label: "6 - Estrangeira (sem similar nacional)" },
+  { value: "7", label: "7 - Estrangeira (mercado interno sem similar)" },
+  { value: "8", label: "8 - Nacional (conteúdo importação > 70%)" },
+];
 
 type ProductRow = {
   id: string;
@@ -239,6 +269,15 @@ export default function AdmProdutosPage() {
   const [dirtyMap, setDirtyMap] = useState<Record<string, string>>({});
   const [priceQ, setPriceQ] = useState<string>("");
   const [priceWorking, setPriceWorking] = useState<boolean>(false);
+
+  // computador (só tela)
+  const [dView, setDView] = useState<"list" | "form">("list");
+  const [dTab, setDTab] = useState<"catalog" | "prices">("catalog");
+  const [dStatus, setDStatus] = useState<"" | "active" | "inactive">("");
+  const [dPage, setDPage] = useState(1);
+  const [dNotice, setDNotice] = useState("");
+  const [dPendingSave, setDPendingSave] = useState(false);
+  const [dWasEditing, setDWasEditing] = useState(false);
 
   async function requireAuth() {
     const { data } = await supabase.auth.getUser();
@@ -688,8 +727,22 @@ export default function AdmProdutosPage() {
 
   const pendingCount = Object.keys(dirtyMap).length;
 
+  // ===== computador =====
+  const dList = filtered.filter((p) => (dStatus === "active" ? (p.active ?? true) : dStatus === "inactive" ? !(p.active ?? true) : true));
+  const dPaged = deskPaginate(dList, dPage, 15);
+  function dNew() { resetForm(); setPackUnit("cx"); setMsg(""); setDNotice(""); setDView("form"); window.scrollTo(0, 0); }
+  function dEdit(p: ProductRow) { startEdit(p); setDNotice(""); setDView("form"); window.scrollTo(0, 0); }
+  function dBack() { resetForm(); setMsg(""); setDView("list"); }
+  function dSave() { setDWasEditing(!!editingId); setDPendingSave(true); saveProduct(); }
+  useEffect(() => {
+    if (!dPendingSave || working) return;
+    setDPendingSave(false);
+    if (!msg && !editingId && !sku) { setDView("list"); setDNotice(dWasEditing ? "Produto atualizado." : "Produto cadastrado."); window.scrollTo(0, 0); }
+  }, [dPendingSave, working, msg, editingId, sku, dWasEditing]);
+
   return (
-    <div className="space-y-6">
+    <>
+    <div className="space-y-6 md:hidden">
       <PageHeader
         title="Produtos"
         subtitle="Cadastro de produtos, regras fiscais e preço específico por loja."
@@ -1076,5 +1129,254 @@ export default function AdmProdutosPage() {
         </div>
       </div>
     </div>
+
+      {/* ===================== COMPUTADOR (layout novo) ===================== */}
+      <div className="hidden md:block">
+        {dView === "list" ? (
+          <div className="space-y-6">
+            <DeskHeader
+              title="Produtos"
+              subtitle="Catálogo, dados fiscais e preço específico por loja."
+              actions={<>
+                <DeskRefreshButton onClick={refreshAll} loading={loading} disabled={working || priceWorking} />
+                <button type="button" onClick={dNew} className={deskBtnPrimary}>
+                  <DIcon strokeWidth={2.2}>{dIcons.plus}</DIcon>
+                  Novo produto
+                </button>
+              </>}
+            />
+
+            {dNotice ? <DeskNotice tone="green">{dNotice}</DeskNotice> : null}
+            {msg ? <DeskNotice>{msg}</DeskNotice> : null}
+
+            <DeskKpis items={[
+              { label: "Total de produtos", value: loading ? "…" : summary.total, icon: dIcons.box, tone: "cyan" },
+              { label: "Ativos", value: loading ? "…" : summary.active, icon: dIcons.check, tone: "green", onClick: () => { setDStatus(dStatus === "active" ? "" : "active"); setDTab("catalog"); setDPage(1); }, active: dStatus === "active" },
+              { label: "Inativos", value: loading ? "…" : summary.inactive, icon: dIcons.pause, tone: "slate", onClick: () => { setDStatus(dStatus === "inactive" ? "" : "inactive"); setDTab("catalog"); setDPage(1); }, active: dStatus === "inactive" },
+              { label: "Preços especiais", value: loading ? "…" : summary.withOverride, sub: `Na loja: ${selectedStoreName}`, icon: dIcons.tag, tone: "violet", onClick: () => setDTab("prices"), active: dTab === "prices" },
+            ]} />
+
+            <DeskTabs value={dTab} onChange={setDTab} tabs={[
+              { id: "catalog", label: "Catálogo", count: products.length },
+              { id: "prices", label: "Preços por loja" },
+            ]} />
+
+            {dTab === "catalog" ? (
+              <DeskCard pad="p-5">
+                <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3">
+                  <DeskSearch value={q} onChange={(v) => { setQ(v); setDPage(1); }} placeholder="Buscar por SKU, nome, NCM ou CFOP" />
+                  <select value={dStatus} onChange={(e) => { setDStatus(e.target.value as typeof dStatus); setDPage(1); }} className={deskSelectCls}>
+                    <option value="">Todos os status</option>
+                    <option value="active">Ativos</option>
+                    <option value="inactive">Inativos</option>
+                  </select>
+                </div>
+
+                <div className="mt-4">
+                  {loading ? (
+                    <DeskEmpty>Carregando produtos…</DeskEmpty>
+                  ) : dList.length === 0 ? (
+                    <DeskEmpty>Nenhum produto encontrado.</DeskEmpty>
+                  ) : (
+                    <>
+                      <DeskTable minWidth={820} headers={["Produto", "Unidade", "Preço padrão", "Embalagem", "NCM / CFOP", "Status", "Ações"]}>
+                        {dPaged.rows.map((p) => {
+                          const on = p.active ?? true;
+                          return (
+                            <tr key={p.id} className={deskTrCls}>
+                              <td className={deskTdCls}>
+                                <button type="button" onClick={() => dEdit(p)} className="group flex items-center gap-3 text-left">
+                                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-50 text-cyan-700">
+                                    <DIcon strokeWidth={1.8}>{dIcons.box}</DIcon>
+                                  </span>
+                                  <span className="min-w-0">
+                                    <span className="block font-bold text-slate-900 group-hover:text-cyan-700">{p.name ?? "-"}</span>
+                                    <span className="block text-[13px] text-slate-500">SKU {p.sku ?? "-"}</span>
+                                  </span>
+                                </button>
+                              </td>
+                              <td className={deskTdCls + " text-slate-700"}>{p.unit ?? "un"}</td>
+                              <td className={deskTdCls + " whitespace-nowrap font-semibold text-slate-900"}>{moneyBR(Number(p.unit_price ?? 0))}</td>
+                              <td className={deskTdCls + " text-slate-700"}>
+                                <div className="whitespace-nowrap">{p.pack_qty ?? 1} por {p.pack_unit ?? "cx"}</div>
+                                <div className="text-[13px] text-slate-500">Passo {p.step_qty ?? 1}</div>
+                              </td>
+                              <td className={deskTdCls + " text-slate-700"}>
+                                <div className="whitespace-nowrap">{p.ncm || "—"}</div>
+                                <div className="text-[13px] text-slate-500">CFOP {p.cfop || "—"}</div>
+                              </td>
+                              <td className={deskTdCls}><DeskPill tone={on ? "green" : "slate"}>{on ? "Ativo" : "Inativo"}</DeskPill></td>
+                              <td className={deskTdCls}>
+                                <div className="flex items-center gap-3">
+                                  <button type="button" onClick={() => dEdit(p)} disabled={working} className={deskLink}>Editar</button>
+                                  <DeskRowMenu items={[
+                                    { label: "Ver / editar produto", onClick: () => dEdit(p) },
+                                    { label: on ? "Desativar produto" : "Ativar produto", onClick: () => toggleActive(p), disabled: working, tone: on ? "warn" : "ok" },
+                                  ]} />
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </DeskTable>
+                      <DeskPager page={dPaged.page} pages={dPaged.pages} total={dList.length} shown={dPaged.rows.length} label="produtos" onPage={setDPage} />
+                    </>
+                  )}
+                </div>
+              </DeskCard>
+            ) : (
+              <DeskCard
+                pad="p-5"
+                title="Preços por loja"
+                subtitle="Preço específico para a loja escolhida. Sem preço próprio, vale o preço padrão."
+                right={<>
+                  <select value={storeFilterId} onChange={(e) => setStoreFilterId(e.target.value)} className={deskSelectCls + " w-[260px]"}>
+                    {stores.length === 0 ? <option value="">(Sem lojas)</option> : stores.map((s) => <option key={s.id} value={s.id}>{s.name ?? s.id}</option>)}
+                  </select>
+                  <button type="button" onClick={() => storeFilterId && loadStorePrices(storeFilterId)} disabled={!storeFilterId || priceWorking || loading} className={deskBtnSecondary}>
+                    Recarregar
+                  </button>
+                  <button type="button" onClick={saveAllDirty} disabled={!storeFilterId || priceWorking || pendingCount === 0} className={deskBtnPrimary}>
+                    {priceWorking ? "Salvando…" : `Salvar alterações (${pendingCount})`}
+                  </button>
+                </>}
+              >
+                <DeskSearch value={priceQ} onChange={setPriceQ} placeholder="Buscar por SKU, nome ou unidade" />
+                <div className="mt-4">
+                  {loading ? (
+                    <DeskEmpty>Carregando tabela de preços…</DeskEmpty>
+                  ) : filteredForPrices.length === 0 ? (
+                    <DeskEmpty>Nenhum produto encontrado.</DeskEmpty>
+                  ) : (
+                    <DeskTable minWidth={860} headers={["Produto", "Un", "Preço padrão", "Preço da loja", "Preço efetivo", "Ações"]}>
+                      {filteredForPrices.map((p) => {
+                        const pid = p.id;
+                        const base = Number(p.unit_price ?? 0) || 0;
+                        const ov = storePricesMap[pid];
+                        const hasOverride = ov != null;
+                        const effective = hasOverride ? Number(ov) : base;
+                        const dirty = getDirtyInput(pid);
+                        const shownValue = dirty !== "" ? dirty : hasOverride ? String(ov) : "";
+                        return (
+                          <tr key={pid} className={deskTrCls}>
+                            <td className={deskTdCls}>
+                              <div className="font-bold text-slate-900">{p.name ?? "-"}</div>
+                              <div className="text-[13px] text-slate-500">SKU {p.sku ?? "-"}</div>
+                            </td>
+                            <td className={deskTdCls + " text-slate-700"}>{p.unit ?? "un"}</td>
+                            <td className={deskTdCls + " whitespace-nowrap text-slate-800"}>{moneyBR(base)}</td>
+                            <td className={deskTdCls}>
+                              <input value={shownValue} onChange={(e) => setDirty(pid, e.target.value)} placeholder="Ex.: 12,50"
+                                className="h-11 w-[150px] rounded-xl border border-slate-300 bg-white px-3 text-[15px] text-slate-900 outline-none placeholder:text-slate-400 focus:border-cyan-500" />
+                              <div className="mt-1 text-[13px] text-slate-500">{hasOverride ? "Preço próprio cadastrado" : "Usando preço padrão"}</div>
+                            </td>
+                            <td className={deskTdCls + " whitespace-nowrap font-semibold text-slate-900"}>{moneyBR(effective)}</td>
+                            <td className={deskTdCls}>
+                              <div className="flex items-center gap-3 whitespace-nowrap">
+                                <button type="button" onClick={() => saveStorePrice(pid)} disabled={!storeFilterId || priceWorking} className={deskLink}>Salvar</button>
+                                <span className="h-5 w-px bg-slate-200" />
+                                <button type="button" onClick={() => removeOverride(pid)} disabled={!storeFilterId || priceWorking || !hasOverride}
+                                  className="font-semibold text-amber-700 hover:underline disabled:opacity-40">Remover</button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </DeskTable>
+                  )}
+                </div>
+                <div className="mt-4 text-[14px] text-slate-500">Ao remover o preço da loja, volta a valer o preço padrão do produto.</div>
+              </DeskCard>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-6 pb-28">
+            <DeskHeader
+              title={editingId ? "Editar produto" : "Novo produto"}
+              subtitle={editingId ? `${name || "Produto"} · SKU ${sku || "-"}` : "Preencha os dados para cadastrar um novo produto."}
+              back={{ onClick: dBack, label: "Voltar para produtos" }}
+            />
+
+            {msg ? <DeskNotice tone="amber">{msg}</DeskNotice> : null}
+
+            <div className="grid grid-cols-[minmax(0,1fr)_320px] gap-6">
+              <div className="space-y-6">
+                <DeskCard title="Dados do produto" subtitle="Identificação, preço e embalagem">
+                  <div className="grid grid-cols-2 gap-4">
+                    <DeskField label="SKU" req><input value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Ex.: AB-001" className={deskInputCls} /></DeskField>
+                    <DeskField label="Nome" req><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Pão Brioche" className={deskInputCls} /></DeskField>
+                    <DeskField label="Cód. Eclética (cod_mat)"><input value={codMat} onChange={(e) => setCodMat(e.target.value)} placeholder="Ex.: 42" className={deskInputCls} /></DeskField>
+                    <DeskField label="Status">
+                      <select value={active ? "true" : "false"} onChange={(e) => setActive(e.target.value === "true")} className={deskSelectCls}>
+                        <option value="true">Ativo</option>
+                        <option value="false">Inativo</option>
+                      </select>
+                    </DeskField>
+                    <DeskField label="Unidade"><input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="un / cx / kg" className={deskInputCls} /></DeskField>
+                    <DeskField label="Preço padrão"><input value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} placeholder="0,00" className={deskInputCls} /></DeskField>
+                  </div>
+                  <div className="mt-4 grid grid-cols-3 gap-4">
+                    <DeskField label="Passo (step_qty)"><input value={stepQty} onChange={(e) => setStepQty(e.target.value)} placeholder="Ex.: 1 ou 0,397" className={deskInputCls} /></DeskField>
+                    <DeskField label="Itens por embalagem"><input value={packQty} onChange={(e) => setPackQty(e.target.value)} placeholder="Ex.: 120" className={deskInputCls} /></DeskField>
+                    <DeskField label="Tipo de embalagem">
+                      <select value={packUnit} onChange={(e) => setPackUnit(e.target.value)} className={deskSelectCls}>
+                        {D_PACK_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                      </select>
+                    </DeskField>
+                  </div>
+                </DeskCard>
+
+                <DeskCard title="Dados fiscais" subtitle="Usados na emissão da nota fiscal">
+                  <div className="grid grid-cols-2 gap-4">
+                    <DeskField label="NCM" hint="8 dígitos"><input value={ncm} onChange={(e) => setNcm(e.target.value)} className={deskInputCls} /></DeskField>
+                    <DeskField label="CEST" hint="7 dígitos"><input value={cest} onChange={(e) => setCest(e.target.value)} className={deskInputCls} /></DeskField>
+                    <DeskField label="CFOP" hint="4 dígitos"><input value={cfop} onChange={(e) => setCfop(e.target.value)} className={deskInputCls} /></DeskField>
+                    <DeskField label="EAN / GTIN" hint="8, 12, 13 ou 14 dígitos"><input value={ean} onChange={(e) => setEan(e.target.value)} className={deskInputCls} /></DeskField>
+                    <DeskField label="Origem">
+                      <select value={origin} onChange={(e) => setOrigin(e.target.value)} className={deskSelectCls}>
+                        {D_ORIGIN_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                      </select>
+                    </DeskField>
+                    <DeskField label="ICMS CST / CSOSN"><input value={icmsCst} onChange={(e) => setIcmsCst(e.target.value)} placeholder="Ex.: 00 / 102 / 60" className={deskInputCls} /></DeskField>
+                    <DeskField label="PIS CST"><input value={pisCst} onChange={(e) => setPisCst(e.target.value)} placeholder="Ex.: 01 / 99" className={deskInputCls} /></DeskField>
+                    <DeskField label="COFINS CST"><input value={cofinsCst} onChange={(e) => setCofinsCst(e.target.value)} placeholder="Ex.: 01 / 99" className={deskInputCls} /></DeskField>
+                  </div>
+                </DeskCard>
+              </div>
+
+              <div className="space-y-6">
+                <DeskCard title="Resumo">
+                  <div className="space-y-3 text-[15px]">
+                    {[
+                      ["Nome", name || "—"],
+                      ["SKU", sku || "—"],
+                      ["Preço padrão", moneyBR(toNumber(unitPrice))],
+                      ["Embalagem", `${packQty || "1"} por ${packUnit}`],
+                      ["Status", active ? "Ativo" : "Inativo"],
+                    ].map(([k, v]) => (
+                      <div key={k} className="flex items-start justify-between gap-3">
+                        <span className="text-slate-500">{k}</span>
+                        <span className="text-right font-semibold text-slate-900">{v}</span>
+                      </div>
+                    ))}
+                  </div>
+                </DeskCard>
+                <div className="rounded-2xl border border-cyan-100 bg-cyan-50/70 p-5 text-[15px] text-slate-700">
+                  <div className="mb-1 font-bold text-slate-900">Dica</div>
+                  O preço padrão vale para todas as lojas. Para uma loja pagar outro valor, use a aba “Preços por loja”.
+                </div>
+              </div>
+            </div>
+
+            <DeskBottomBar left={<><span className="text-red-500">*</span> Campos obrigatórios</>}>
+              <button type="button" onClick={dBack} disabled={working} className={deskBtnSecondary}>Cancelar</button>
+              <button type="button" onClick={dSave} disabled={working} className={deskBtnPrimary}>
+                {working ? "Salvando…" : editingId ? "Salvar alterações" : "Cadastrar produto"}
+              </button>
+            </DeskBottomBar>
+          </div>
+        )}
+      </div>
+    </>
   );
 }
