@@ -124,6 +124,7 @@ export type DeskKpi = {
   icon: React.ReactNode;
   tone?: "cyan" | "green" | "slate" | "amber" | "red" | "violet" | "blue";
   onClick?: () => void;
+  valueClass?: string;
   active?: boolean;
 };
 
@@ -153,7 +154,7 @@ export function DeskKpis({ items, cols }: { items: DeskKpi[]; cols?: number }) {
             </div>
             <div className="min-w-0 text-left">
               <div className="text-[15px] font-medium leading-snug text-slate-700">{k.label}</div>
-              <div className={["whitespace-nowrap font-extrabold leading-tight text-slate-900", size].join(" ")}>{k.value}</div>
+              <div className={["whitespace-nowrap font-extrabold leading-tight", k.valueClass ?? "text-slate-900", size].join(" ")}>{k.value}</div>
               {k.sub ? <div className="truncate text-[13px] text-slate-500">{k.sub}</div> : null}
             </div>
           </>

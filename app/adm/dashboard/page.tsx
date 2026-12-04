@@ -7,6 +7,7 @@ import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
 import { supabase } from "@/lib/supabaseClient";
 import { requireAdminOrRedirect } from "@/lib/requireAdmin";
+import AdminOverview from "./Overview";
 import {
   PageHeader,
   Card,
@@ -1349,6 +1350,35 @@ export default function AdmDashboardPage() {
 
   return (
     <div className="space-y-6">
+      {/* Computador: visão geral do dia (só leitura) */}
+      <div className="hidden md:block">
+        <AdminOverview />
+      </div>
+
+      <div className="hidden border-t border-slate-200 pt-8 md:block">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <div className="text-[26px] font-extrabold tracking-[-0.02em] text-slate-900">Análises e planejamento</div>
+            <div className="text-[16px] text-slate-500">Panorama do mês, demanda semanal e inteligência de compra.</div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              value={monthYM}
+              onChange={setMonthYM}
+              options={Array.from({ length: 12 }).map((_, i) => {
+                const d = new Date();
+                d.setMonth(d.getMonth() - i);
+                const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+                return { value: ym, label: ym };
+              })}
+            />
+            <MultiStoreSelect stores={stores} selectedIds={selectedStoreIds} onChangeSelectedIds={setSelectedStoreIds} />
+            <SecondaryActionButton onClick={refreshAll} disabled={loading}>Atualizar análises</SecondaryActionButton>
+          </div>
+        </div>
+      </div>
+
+      <div className="md:hidden">
       <PageHeader
         title="Dashboard"
         subtitle="Visão geral da rede, demanda semanal e inteligência de compra"
@@ -1377,6 +1407,7 @@ export default function AdmDashboardPage() {
           </div>
         }
       />
+      </div>
 
       {msg ? (
         <Card>
