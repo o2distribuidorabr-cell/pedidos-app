@@ -322,17 +322,17 @@ function MField({ label, children }: { label: string; children: React.ReactNode 
 function MSheet({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; footer?: React.ReactNode }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[60] flex items-end bg-slate-950/40 md:hidden" onClick={onClose}>
-      <div className="flex max-h-[90vh] w-full flex-col rounded-t-3xl bg-white" onClick={(e) => e.stopPropagation()}>
-        <div className="shrink-0 px-5 pt-3">
-          <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200" />
+    <div className="fixed inset-0 z-[60] flex items-end bg-slate-950/40 md:items-stretch md:justify-end" onClick={onClose}>
+      <div className="flex max-h-[90vh] w-full flex-col rounded-t-3xl bg-white md:h-full md:max-h-none md:w-[500px] md:rounded-none md:rounded-l-3xl md:shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="shrink-0 px-5 pt-3 md:px-6 md:pt-6">
+          <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 md:hidden" />
           <div className="mb-3 flex items-center justify-between">
             <div className="text-[18px] font-bold text-slate-900">{title}</div>
             <button type="button" onClick={onClose} className="text-[15px] font-medium text-slate-500">Fechar</button>
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">{children}</div>
-        {footer ? <div className="shrink-0 border-t border-slate-100 px-5 pb-[calc(14px+env(safe-area-inset-bottom))] pt-3">{footer}</div> : null}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 md:px-6">{children}</div>
+        {footer ? <div className="shrink-0 border-t border-slate-100 px-5 pb-[calc(14px+env(safe-area-inset-bottom))] pt-3 md:px-6 md:pb-6">{footer}</div> : null}
       </div>
     </div>
   );
@@ -354,7 +354,7 @@ function ParcelasInfo({ r }: { r: RowUi }) {
 }
 
 function FinanceTable({ only, rows, onRowClick, viewMode, page, onPageChange, editingPaymentId, setEditingPaymentId, savingPaymentId, updatePaymentMethod, editingDueDateId, setEditingDueDateId, savingDueDateId, updateDueDate }: {
-  only?: "mobile" | "desktop";
+  only?: "mobile" | "desktop" | "cards";
   rows: RowUi[];
   onRowClick: (id: string) => void;
   viewMode: "compact" | "full";
@@ -409,7 +409,7 @@ function FinanceTable({ only, rows, onRowClick, viewMode, page, onPageChange, ed
     <div className="space-y-0">
       {/* MOBILE: cards no estilo app */}
       {only !== "desktop" ? (
-      <div className="block md:hidden space-y-4">
+      <div className={only === "cards" ? "grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3" : "block md:hidden space-y-4"}>
         {paged.map((r) => {
           const dueTone = !r.due_date ? "slate" : r.is_overdue ? "red" : r.is_due_soon ? "amber" : "green";
           const dueText = !r.due_date ? "Sem vencimento" : r.is_overdue ? "Vencido" : r.is_due_soon ? "A vencer" : "No prazo";
@@ -487,7 +487,7 @@ function FinanceTable({ only, rows, onRowClick, viewMode, page, onPageChange, ed
         })}
 
         {/* Paginação mobile */}
-        <div className="flex items-center justify-between gap-3 pt-1">
+        <div className="col-span-full flex items-center justify-between gap-3 pt-1 md:mx-auto md:w-full md:max-w-md">
           <button onClick={() => onPageChange(Math.max(1, page - 1))} disabled={page === 1}
             className="h-12 flex-1 rounded-xl border border-slate-200 bg-white text-[15px] font-semibold text-slate-700 disabled:opacity-40">‹ Anterior</button>
           <div className="shrink-0 text-[14px] text-slate-500">{page} de {Math.max(1, Math.ceil(rows.length / PAGE_SIZE))}</div>
@@ -498,7 +498,7 @@ function FinanceTable({ only, rows, onRowClick, viewMode, page, onPageChange, ed
       ) : null}
 
       {/* DESKTOP: tabela com scroll (escondida no mobile) */}
-      {only !== "mobile" ? (
+      {only !== "mobile" && only !== "cards" ? (
       <div className="hidden md:block space-y-0">
       {/* Barra de scroll horizontal no TOPO — sincronizada com a tabela */}
       <div ref={topScrollRef} onScroll={onTopScroll}
@@ -755,6 +755,7 @@ export default function AdmFinanceiroPage() {
   const [mSettingsOpen, setMSettingsOpen] = useState(false);
   const [mStoresOpen, setMStoresOpen] = useState(false);
   const [mResumoOpen, setMResumoOpen] = useState(false);
+  const [dView, setDView] = useState<"cards" | "table">("cards");
 
   async function updateDueDate(orderId: string, date: string) {
     if (rows.some((r) => r.id === orderId && r.parcelas)) {
@@ -1119,16 +1120,22 @@ export default function AdmFinanceiroPage() {
 
   return (
     <>
-    {/* ===================== CELULAR ===================== */}
-    <div className="-mx-4 -my-4 md:hidden">
-      <div className="px-4 pt-4">
+    {/* ===================== LAYOUT DE APP (celular e computador) ===================== */}
+    <div className="-mx-4 -my-4 md:-m-6">
+      <div className="px-4 pt-4 md:px-8 md:pt-7">
+        <div className="mb-5 hidden md:block">
+          <div className="text-[26px] font-extrabold tracking-[-0.02em] text-slate-900">Financeiro</div>
+          <div className="text-[15px] text-slate-500">Cobranças, pagamentos, vencimentos e crédito das lojas.</div>
+        </div>
         {msg ? <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[15px] text-red-700">{msg}</div> : null}
 
         {/* resumo */}
-        <div className="rounded-2xl bg-slate-100/70 p-4">
+        <div className="rounded-2xl bg-slate-100/70 p-4 md:flex md:items-center md:gap-8 md:px-7 md:py-6">
+          <div className="md:min-w-[260px]">
           <div className="text-[14px] text-slate-600">Em aberto</div>
           <div className="mt-1 text-[30px] font-bold leading-none tracking-[-0.02em] text-slate-900">{money(resumo.totalAberto)}</div>
-          <div className="mt-4 grid grid-cols-2 border-t border-slate-200 pt-3">
+          </div>
+          <div className="mt-4 grid grid-cols-2 border-t border-slate-200 pt-3 md:mt-0 md:flex-1 md:grid-cols-3 md:border-l md:border-t-0 md:pl-8 md:pt-0">
             <div className="pr-3">
               <div className="text-[14px] text-slate-600">Vencidos</div>
               <div className={["mt-0.5 text-[24px] font-bold leading-tight", resumo.qtdVencidos ? "text-red-600" : "text-slate-900"].join(" ")}>{resumo.qtdVencidos}</div>
@@ -1139,11 +1146,17 @@ export default function AdmFinanceiroPage() {
               <div className={["mt-0.5 text-[24px] font-bold leading-tight", resumo.qtdAVencer ? "text-amber-600" : "text-slate-900"].join(" ")}>{resumo.qtdAVencer}</div>
               <div className="text-[13px] text-slate-500">{money(resumo.valorAVencer)}</div>
             </div>
+            <div className="hidden border-l border-slate-200 pl-4 md:block">
+              <div className="text-[14px] text-slate-600">Pago no filtro</div>
+              <div className="mt-0.5 text-[24px] font-bold leading-tight text-emerald-700">{money(resumo.totalPago)}</div>
+              <div className="text-[13px] text-slate-500">Total {money(resumo.totalTotal)}</div>
+            </div>
           </div>
         </div>
 
+        <div className="md:mt-5 md:flex md:items-center md:gap-3">
         {/* busca + filtros */}
-        <form className="mt-5 flex gap-3" onSubmit={(e) => { e.preventDefault(); onApply(); }}>
+        <form className="mt-5 flex gap-3 md:mt-0 md:flex-1" onSubmit={(e) => { e.preventDefault(); onApply(); }}>
           <label className="flex h-[52px] flex-1 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 text-slate-500 focus-within:border-cyan-500">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" className="h-6 w-6 shrink-0"><circle cx="11" cy="11" r="7" /><path d="M20.5 20.5l-4.5-4.5" /></svg>
             <input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Buscar pedido ou loja" enterKeyHint="search"
@@ -1157,13 +1170,16 @@ export default function AdmFinanceiroPage() {
         </form>
 
         {/* ações */}
-        <div className="mt-3 grid grid-cols-3 gap-2">
+        <div className="mt-3 grid grid-cols-3 gap-2 md:mt-0 md:flex">
           <button type="button" onClick={() => setShowRelatorio(true)} disabled={loading || rows.length === 0}
-            className="h-11 rounded-xl bg-slate-900 text-[14px] font-semibold text-white disabled:opacity-40">Relatório</button>
+            className="h-11 rounded-xl bg-slate-900 text-[14px] font-semibold text-white hover:bg-slate-700 disabled:opacity-40 md:h-[52px] md:px-5">Relatório</button>
           <button type="button" onClick={() => setMSettingsOpen(true)}
-            className="h-11 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700">Cobrança</button>
+            className="h-11 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 hover:bg-slate-50 md:h-[52px] md:px-5">Cobrança</button>
+          <button type="button" onClick={() => router.push("/adm/pedidos")}
+            className="hidden rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 hover:bg-slate-50 md:block md:h-[52px] md:px-5">Pedidos</button>
           <button type="button" onClick={onApply} disabled={loading}
-            className="h-11 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 disabled:opacity-40">{loading ? "..." : "Recarregar"}</button>
+            className="h-11 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 md:h-[52px] md:px-5">{loading ? "..." : "Recarregar"}</button>
+        </div>
         </div>
 
         {windowActive ? (
@@ -1182,7 +1198,7 @@ export default function AdmFinanceiroPage() {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" className={["h-6 w-6 text-slate-600 transition-transform", mResumoOpen ? "rotate-180" : ""].join(" ")}><path d="M6 9l6 6 6-6" /></svg>
           </button>
           {mResumoOpen ? (
-            <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-3">
+            <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-3 md:grid-cols-5">
               {[
                 ["Mercadoria", money(resumo.totalMercadoria)],
                 ["Frete", money(resumo.totalFrete)],
@@ -1206,19 +1222,36 @@ export default function AdmFinanceiroPage() {
       </div>
 
       {/* lista */}
-      <div className="mt-4 min-h-[40vh] bg-slate-50 px-4 pb-6 pt-5">
-        <div className="mb-4 flex items-center justify-between">
+      <div className="mt-4 min-h-[40vh] bg-slate-50 px-4 pb-6 pt-5 md:mt-6 md:px-8 md:pb-8">
+        <div className="mb-4 flex items-center justify-between gap-3">
           <div className="text-[17px] font-bold text-slate-900">{rows.length} {rows.length === 1 ? "pedido" : "pedidos"}</div>
-          {filtrosAtivos ? (
-            <button type="button" onClick={() => setMFilterOpen(true)} className="text-[15px] font-medium text-cyan-700">{filtrosAtivos} filtro(s) ativo(s)</button>
-          ) : null}
+          <div className="flex items-center gap-4">
+            {filtrosAtivos ? (
+              <button type="button" onClick={() => setMFilterOpen(true)} className="text-[15px] font-medium text-cyan-700">{filtrosAtivos} filtro(s) ativo(s)</button>
+            ) : null}
+            {dView === "table" ? (
+              <button type="button" onClick={() => setViewMode((v) => (v === "compact" ? "full" : "compact"))}
+                className="hidden text-[15px] font-medium text-cyan-700 md:block">{viewMode === "compact" ? "Ver completo" : "Ver compacto"}</button>
+            ) : null}
+            <div className="hidden rounded-xl border border-slate-200 bg-white p-1 md:flex">
+              {([["cards", "Cartões"], ["table", "Tabela"]] as const).map(([v, l]) => (
+                <button key={v} type="button" onClick={() => setDView(v)}
+                  className={["h-9 rounded-lg px-4 text-[14px] font-semibold transition", dView === v ? "bg-cyan-600 text-white" : "text-slate-600 hover:bg-slate-50"].join(" ")}>{l}</button>
+              ))}
+            </div>
+          </div>
         </div>
         {loading ? (
           <div className="py-10 text-center text-slate-500">Carregando…</div>
         ) : rows.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-10 text-center text-slate-500">Nenhum dado encontrado com os filtros atuais.</div>
         ) : (
+          <>
           <FinanceTable only="mobile" rows={rows} onRowClick={(id) => router.push(`/adm/pedidos/${id}`)} viewMode={viewMode} page={page} onPageChange={setPage} editingPaymentId={editingPaymentId} setEditingPaymentId={setEditingPaymentId} savingPaymentId={savingPaymentId} updatePaymentMethod={updatePaymentMethod} editingDueDateId={editingDueDateId} setEditingDueDateId={setEditingDueDateId} savingDueDateId={savingDueDateId} updateDueDate={updateDueDate} />
+          <div className="hidden md:block">
+            <FinanceTable only={dView === "table" ? "desktop" : "cards"} rows={rows} onRowClick={(id) => router.push(`/adm/pedidos/${id}`)} viewMode={viewMode} page={page} onPageChange={setPage} editingPaymentId={editingPaymentId} setEditingPaymentId={setEditingPaymentId} savingPaymentId={savingPaymentId} updatePaymentMethod={updatePaymentMethod} editingDueDateId={editingDueDateId} setEditingDueDateId={setEditingDueDateId} savingDueDateId={savingDueDateId} updateDueDate={updateDueDate} />
+          </div>
+          </>
         )}
       </div>
 
@@ -1230,7 +1263,7 @@ export default function AdmFinanceiroPage() {
             <button type="button" onClick={() => { setMFilterOpen(false); onApply(); }} disabled={loading} className="h-12 rounded-xl bg-cyan-600 font-semibold text-white">{loading ? "Aplicando..." : "Aplicar filtros"}</button>
           </div>
         }>
-        <div className="-mx-5 mb-4 flex gap-2 overflow-x-auto px-5 pb-1">
+        <div className="-mx-5 mb-4 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
           {mChip("Criados hoje", () => { const h = ymdToday(); setDateFrom(h); setDateTo(h); })}
           {mChip("Últimos 7 dias", () => { setDateFrom(addDaysYMD(-7)); setDateTo(ymdToday()); })}
           {mChip("Últimos 30 dias", () => { setDateFrom(addDaysYMD(-30)); setDateTo(ymdToday()); })}
@@ -1312,200 +1345,6 @@ export default function AdmFinanceiroPage() {
           </div>
         </div>
       </MSheet>
-    </div>
-
-    {/* ===================== COMPUTADOR (sem mudanças) ===================== */}
-    <div className="hidden space-y-6 md:block">
-      <PageHeader
-        title="Financeiro"
-        subtitle="Visão administrativa de cobranças, pagamentos, vencimentos e crédito."
-        right={
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => setShowRelatorio(true)}
-              disabled={loading || rows.length === 0}
-              className="flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-40"
-            >
-              <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-              </svg>
-              Relatório
-            </button>
-            <SecondaryActionButton onClick={() => router.push("/adm/pedidos")}>Pedidos</SecondaryActionButton>
-            <SecondaryActionButton onClick={onApply} disabled={loading}>Recarregar</SecondaryActionButton>
-          </div>
-        }
-      />
-
-      {msg ? <Card><div className="text-sm text-red-600">{msg}</div></Card> : null}
-
-      <div className="grid gap-4 xl:grid-cols-3">
-        <AlertPanel tone="red" title="Vencidos" value={resumo.qtdVencidos} subtitle={`${money(resumo.valorVencido)} em aberto`} />
-        <AlertPanel tone="yellow" title="A vencer" value={resumo.qtdAVencer} subtitle={`${money(resumo.valorAVencer)} próximos 3 dias`} />
-        <AlertPanel tone="blue" title="Em aberto" value={money(resumo.totalAberto)} subtitle="Total exibido no filtro" />
-      </div>
-
-      {windowActive ? (
-        <div className="rounded-[16px] border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
-          Exibindo os últimos <b>{RECENT_PAID_DAYS} dias</b> de pedidos + <b>todos os pedidos em aberto</b> (qualquer data).
-          Para consultar o histórico completo, preencha <b>&ldquo;Criado de&rdquo;</b> nos filtros.
-        </div>
-      ) : null}
-
-      <SectionBlock title="Configurações de cobrança" subtitle="Essas regras afetam o valor exibido após vencimento e o provedor PIX ativo."
-        right={
-          <>
-            <SecondaryActionButton onClick={loadFinanceSettings} disabled={settingsLoading || settingsSaving}>{settingsLoading ? "Carregando..." : "Recarregar"}</SecondaryActionButton>
-            <PrimaryActionButton onClick={saveFinanceSettings} disabled={settingsLoading || settingsSaving}>{settingsSaving ? "Salvando..." : "Salvar"}</PrimaryActionButton>
-          </>
-        }>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <Select label="Provedor PIX ativo" value={pixProvider} onChange={(v) => setPixProvider(normalizeProvider(String(v)))}
-            options={[{ value: "MP", label: "Mercado Pago (MP)" }, { value: "ASAAS", label: "Asaas" }, { value: "SANTANDER", label: "Santander" }]} />
-          <Select label="Aplicar multa/juros?" value={applyLateCharges ? "true" : "false"} onChange={(v) => setApplyLateCharges(v === "true")}
-            options={[{ value: "true", label: "Sim" }, { value: "false", label: "Não" }]} />
-          <Input label="Multa (% uma vez)" value={lateFeePercent} onChange={setLateFeePercent} placeholder="Ex.: 2" />
-          <Input label="Juros (% ao dia)" value={dailyInterestPercent} onChange={setDailyInterestPercent} placeholder="Ex.: 0,033" />
-        </div>
-        <div className="mt-4 rounded-[22px] border border-slate-200 bg-slate-50 p-4 text-xs leading-6 text-slate-600">
-          <div><b>Provedor PIX ativo:</b> define qual integração será usada nos próximos QR Codes gerados pelo portal do cliente.</div>
-          <div><b>Cálculo:</b> multa = A pagar × (%/100) uma vez • juros = A pagar × (%/100) × dias em atraso.</div>
-          <div><b>Pago:</b> quando existir <code>orders.paid_amount</code>, o sistema mostra o valor efetivamente pago.</div>
-        </div>
-      </SectionBlock>
-
-      <SectionBlock title="Filtros" subtitle={filtrosAtivos === 0 ? "Nenhum filtro ativo." : `${filtrosAtivos} filtro(s) ativo(s).`}
-        right={
-          <>
-            <SecondaryActionButton onClick={resetAllFilters} disabled={loading}>Limpar filtros</SecondaryActionButton>
-            <PrimaryActionButton onClick={onApply} disabled={loading}>{loading ? "Aplicando..." : "Aplicar filtros"}</PrimaryActionButton>
-          </>
-        }>
-        <div className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <div className="relative" ref={popRef}>
-              <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Lojas</div>
-              <button type="button" onClick={() => setStorePopoverOpen((v) => !v)} disabled={loading}
-                className="flex h-10 w-full items-center justify-between rounded-[16px] border border-slate-200 bg-white px-3 text-left text-sm text-slate-800 shadow-sm transition hover:bg-slate-50 disabled:opacity-50">
-                <span className="truncate">{storeButtonLabel()}</span>
-                <span className="ml-2 text-slate-500">{storePopoverOpen ? "▲" : "▼"}</span>
-              </button>
-              {storePopoverOpen ? (
-                <div className="absolute z-50 mt-2 w-[360px] max-w-[90vw] rounded-[24px] border border-slate-200 bg-white p-3 shadow-xl">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="text-sm font-semibold text-slate-900">Selecionar lojas</div>
-                    <SecondaryActionButton onClick={() => setStorePopoverOpen(false)}>Fechar</SecondaryActionButton>
-                  </div>
-                  <div className="mt-3"><Input value={storeSearch} onChange={setStoreSearch} placeholder="Buscar loja..." /></div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <SecondaryActionButton onClick={clearStores} disabled={loading}>Todas</SecondaryActionButton>
-                    <SecondaryActionButton onClick={() => selectOnlyVisible(storeFilteredList)} disabled={loading || storeFilteredList.length === 0}>Selecionar filtradas</SecondaryActionButton>
-                  </div>
-                  <div className="mt-3 max-h-64 overflow-auto rounded-[18px] border border-slate-200">
-                    {storeFilteredList.length === 0 ? <div className="p-3 text-sm text-slate-500">Nenhuma loja encontrada.</div> : (
-                      <div className="divide-y divide-slate-100">
-                        {storeFilteredList.map((s) => (
-                          <label key={s.id} className="flex cursor-pointer items-center gap-2 px-3 py-2 hover:bg-slate-50">
-                            <input type="checkbox" checked={storeSelected.includes(s.id)} onChange={() => toggleStore(s.id)} />
-                            <div className="min-w-0">
-                              <div className="truncate text-sm font-semibold text-slate-900">{s.name ?? s.id}</div>
-                              <div className="truncate font-mono text-xs text-slate-500">{s.id}</div>
-                            </div>
-                          </label>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-            <Input label="Buscar pedido ou loja" value={searchTerm} onChange={setSearchTerm} placeholder="Ex.: ID do pedido ou nome da unidade" />
-            <Select label="Situação financeira" value={paidFilter} onChange={setPaidFilter}
-              options={[{ value: "all", label: "Todos" }, { value: "paid", label: "Somente pagos" }, { value: "unpaid", label: "Somente em aberto" }]} />
-            <Select label="Forma de pagamento" value={payMethodFilter} onChange={setPayMethodFilter}
-              options={[{ value: "all", label: "Todas" }, { value: "PIX", label: "PIX" }, { value: "CARTAO", label: "Cartão" }, { value: "BOLETO", label: "Boleto" }]} />
-            <Select label="Plataforma de pagamento" value={gatewayFilter} onChange={setGatewayFilter}
-              options={[{ value: "all", label: "Todas" }, { value: "SANTANDER", label: "Santander" }, { value: "ASAAS", label: "Asaas" }, { value: "MP", label: "Mercado Pago" }, { value: "none", label: "Sem registro" }]} />
-          </div>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-            <Select label="Status do pedido" value={statusFilter} onChange={setStatusFilter}
-              options={[{ value: "all", label: "Todos" }, { value: "submitted", label: "Submitted" }, { value: "approved", label: "Approved" }, { value: "rejected", label: "Rejected" }]} />
-            <Select label="Status logístico" value={logisticFilter} onChange={setLogisticFilter}
-              options={[{ value: "all", label: "Todos" }, { value: "RECEBIDO", label: "Recebido" }, { value: "EM_SEPARACAO", label: "Em separação" }, { value: "SAIU_PARA_ENTREGA", label: "Saiu para entrega" }, { value: "ENTREGUE", label: "Entregue" }]} />
-            <Select label="Entrega" value={deliveryFilter} onChange={setDeliveryFilter}
-              options={[{ value: "all", label: "Todas" }, { value: "FRETE", label: "Frete" }, { value: "RETIRADA", label: "Retirada" }]} />
-            <Select label="Vencimento" value={dueFilter} onChange={setDueFilter}
-              options={[{ value: "all", label: "Todos" }, { value: "overdue", label: "Vencidos" }, { value: "due_soon", label: "A vencer (3 dias)" }, { value: "today", label: "Vence hoje" }, { value: "future", label: "Vence depois" }, { value: "with_due", label: "Com vencimento" }, { value: "no_due", label: "Sem vencimento" }]} />
-            <Select label="Usou crédito?" value={withCreditFilter} onChange={setWithCreditFilter}
-              options={[{ value: "all", label: "Todos" }, { value: "yes", label: "Com crédito" }, { value: "no", label: "Sem crédito" }]} />
-            <Select label="Ordenar por" value={sortBy} onChange={setSortBy}
-              options={[{ value: "created_desc", label: "Criação (mais recente)" }, { value: "created_asc", label: "Criação (mais antiga)" }, { value: "due_asc", label: "Vencimento (mais próximo)" }, { value: "due_desc", label: "Vencimento (mais distante)" }, { value: "paid_desc", label: "Pagamento (mais recente)" }, { value: "paid_asc", label: "Pagamento (mais antigo)" }, { value: "amount_desc", label: "A pagar (maior)" }, { value: "amount_asc", label: "A pagar (menor)" }, { value: "store_asc", label: "Loja (A-Z)" }, { value: "store_desc", label: "Loja (Z-A)" }]} />
-          </div>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-            <Input label="Criado de" type="date" value={dateFrom} onChange={setDateFrom} />
-            <Input label="Criado até" type="date" value={dateTo} onChange={setDateTo} />
-            <Input label="Vencimento de" type="date" value={dueFrom} onChange={setDueFrom} />
-            <Input label="Vencimento até" type="date" value={dueTo} onChange={setDueTo} />
-            <Input label="Pago de" type="date" value={paidFrom} onChange={setPaidFrom} />
-            <Input label="Pago até" type="date" value={paidTo} onChange={setPaidTo} />
-            <Input label="A pagar mín." value={amountMin} onChange={setAmountMin} placeholder="Ex.: 100" />
-            <Input label="A pagar máx." value={amountMax} onChange={setAmountMax} placeholder="Ex.: 5000" />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <FilterChip onClick={() => { const h = ymdToday(); setDateFrom(h); setDateTo(h); }}>Criados hoje</FilterChip>
-            <FilterChip onClick={() => { setDateFrom(addDaysYMD(-7)); setDateTo(ymdToday()); }}>Últimos 7 dias</FilterChip>
-            <FilterChip onClick={() => { setDateFrom(addDaysYMD(-30)); setDateTo(ymdToday()); }}>Últimos 30 dias</FilterChip>
-            <FilterChip onClick={() => { const h = ymdToday(); setPaidFrom(h); setPaidTo(h); setPaidFilter("paid"); }}>Pagos hoje</FilterChip>
-            <FilterChip onClick={() => { setPaidFrom(addDaysYMD(-7)); setPaidTo(ymdToday()); setPaidFilter("paid"); }}>Pagos últimos 7 dias</FilterChip>
-            <FilterChip onClick={() => { setDueFilter("overdue"); setPaidFilter("unpaid"); }}>Em aberto vencidos</FilterChip>
-            <FilterChip onClick={() => { setDueFilter("due_soon"); setPaidFilter("unpaid"); }}>A vencer</FilterChip>
-            <FilterChip onClick={() => setPaidFilter("paid")}>Somente pagos</FilterChip>
-            <FilterChip onClick={() => setPaidFilter("unpaid")}>Somente em aberto</FilterChip>
-          </div>
-        </div>
-      </SectionBlock>
-
-      <div className="rounded-[30px] border border-slate-200 bg-[linear-gradient(180deg,#fbfdff_0%,#f6fafc_100%)] p-5 shadow-sm md:p-6">
-        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-          <div>
-            <div className="text-sm font-semibold text-slate-900">Resumo financeiro</div>
-            <div className="mt-1 text-sm text-slate-600">Valores consolidados considerando os filtros aplicados.</div>
-          </div>
-          <SecondaryActionButton onClick={() => setViewMode((v) => (v === "compact" ? "full" : "compact"))}>
-            {viewMode === "compact" ? "Ver completo" : "Ver compacto"}
-          </SecondaryActionButton>
-        </div>
-        <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-          <StatCard label="Mercadoria" value={money(resumo.totalMercadoria)} />
-          <StatCard label="Frete" value={money(resumo.totalFrete)} />
-          <StatCard label="Total" value={money(resumo.totalTotal)} />
-          <StatCard label="Crédito abatido" value={`- ${money(resumo.totalCredito)}`} />
-          <StatCard label="A pagar (exibido)" value={money(resumo.totalApagar)} />
-          <StatCard label="Pago" value={money(resumo.totalPago)} />
-          <StatCard label="Em aberto" value={money(resumo.totalAberto)} />
-          <StatCard label="Qtd. vencidos" value={resumo.qtdVencidos} />
-          <StatCard label="Qtd. a vencer" value={resumo.qtdAVencer} />
-          <StatCard label="Valor vencido" value={money(resumo.valorVencido)} />
-        </div>
-      </div>
-
-      <SectionBlock title="Pedidos no financeiro"
-        subtitle={`${rows.length} registro(s) • ${Math.ceil(rows.length / PAGE_SIZE)} página(s) de ${PAGE_SIZE} • ${viewMode === "compact" ? "compacto" : "completo"}`}
-        right={
-          <SecondaryActionButton onClick={() => setViewMode((v) => v === "compact" ? "full" : "compact")}>
-            {viewMode === "compact" ? "Ver completo" : "Ver compacto"}
-          </SecondaryActionButton>
-        }>
-        {loading ? (
-          <div className="text-sm text-slate-600">Carregando...</div>
-        ) : rows.length === 0 ? (
-          <div className="rounded-[24px] border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600">
-            Nenhum dado encontrado com os filtros atuais.
-          </div>
-        ) : (
-          <FinanceTable only="desktop" rows={rows} onRowClick={(id) => router.push(`/adm/pedidos/${id}`)} viewMode={viewMode} page={page} onPageChange={setPage} editingPaymentId={editingPaymentId} setEditingPaymentId={setEditingPaymentId} savingPaymentId={savingPaymentId} updatePaymentMethod={updatePaymentMethod} editingDueDateId={editingDueDateId} setEditingDueDateId={setEditingDueDateId} savingDueDateId={savingDueDateId} updateDueDate={updateDueDate} />
-        )}
-      </SectionBlock>
     </div>
 
       {showRelatorio && (
