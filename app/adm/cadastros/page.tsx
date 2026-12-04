@@ -6,6 +6,10 @@ import { supabase } from "@/lib/supabaseClient";
 import { requireAdminOrRedirect } from "@/lib/requireAdmin";
 
 import { PageHeader, Card, Input, Select, Badge, StatCard } from "@/app/components/ui";
+import {
+  DeskHeader, DeskRefreshButton, DeskNotice, DeskKpis, DeskCard, DeskSearch, DeskTable, DeskEmpty, DeskPill,
+  dIcons, deskSelectCls, deskTdCls, deskTrCls,
+} from "@/app/components/desk";
 
 type StoreRow = { id: string; name: string };
 
@@ -310,7 +314,8 @@ export default function AdmCadastrosPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <>
+    <div className="space-y-6 md:hidden">
       <PageHeader
         title="Cadastros"
         subtitle="Aprovar ou rejeitar solicitações de clientes"
@@ -457,5 +462,89 @@ export default function AdmCadastrosPage() {
         </div>
       ) : null}
     </div>
+
+    {/* ===================== COMPUTADOR (layout novo) ===================== */}
+    <div className="hidden space-y-6 md:block">
+      <DeskHeader
+        title="Cadastros"
+        subtitle="Aprovar ou rejeitar solicitações de acesso das lojas."
+        actions={<DeskRefreshButton onClick={loadRequests} loading={loading} />}
+      />
+
+      {msg ? <DeskNotice>{msg}</DeskNotice> : null}
+
+      <DeskKpis items={[
+        { label: "Pendentes", value: loading ? "…" : String(summary.pending), icon: dIcons.clock, tone: "amber", onClick: () => setStatusFilter("pending"), active: statusFilter === "pending" },
+        { label: "Aprovados", value: loading ? "…" : String(summary.approved), icon: dIcons.check, tone: "green", onClick: () => setStatusFilter("approved"), active: statusFilter === "approved" },
+        { label: "Rejeitados", value: loading ? "…" : String(summary.rejected), icon: dIcons.pause, tone: "red", onClick: () => setStatusFilter("rejected"), active: statusFilter === "rejected" },
+        { label: "Total", value: loading ? "…" : String(summary.total), icon: dIcons.users, tone: "cyan", onClick: () => setStatusFilter("all"), active: statusFilter === "all" },
+      ]} />
+
+      <DeskCard pad="p-5">
+        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3">
+          <DeskSearch value={q} onChange={setQ} placeholder="Buscar por email, nome, loja ou CNPJ" />
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as StatusFilter)} className={deskSelectCls}>
+            <option value="pending">Pendentes</option>
+            <option value="approved">Aprovados</option>
+            <option value="rejected">Rejeitados</option>
+            <option value="all">Todos</option>
+          </select>
+        </div>
+        <div className="mt-4">
+          {loading ? (
+            <DeskEmpty>Carregando solicitações…</DeskEmpty>
+          ) : filtered.length === 0 ? (
+            <DeskEmpty>Nenhuma solicitação encontrada.</DeskEmpty>
+          ) : (
+            <DeskTable minWidth={880} headers={["Solicitante", "Loja solicitada", "Contato", "Status", "Vincular loja", "Ações"]}>
+              {filtered.map((r) => {
+                const isPending = r.status === "pending";
+                const st = r.status === "approved" ? { t: "green" as const, l: "Aprovado" } : r.status === "rejected" ? { t: "red" as const, l: "Rejeitado" } : { t: "amber" as const, l: "Pendente" };
+                return (
+                  <tr key={r.id} className={deskTrCls}>
+                    <td className={deskTdCls}>
+                      <div className="font-bold text-slate-900">{r.franchisee_name}</div>
+                      <div className="text-[13px] text-slate-500">{r.email}</div>
+                      <div className="text-[13px] text-slate-400">Enviado em {fmtDT(r.created_at)}</div>
+                    </td>
+                    <td className={deskTdCls}>
+                      <div className="font-semibold text-slate-900">{r.store_name}</div>
+                      <div className="text-[13px] text-slate-500">{`${r.city ?? "-"} ${r.state ?? ""}`.trim()}</div>
+                    </td>
+                    <td className={deskTdCls + " text-slate-700"}>
+                      <div className="whitespace-nowrap">{r.cnpj ?? "-"}</div>
+                      <div className="text-[13px] text-slate-500">{r.phone ?? "-"}</div>
+                    </td>
+                    <td className={deskTdCls}>
+                      <DeskPill tone={st.t}>{st.l}</DeskPill>
+                      {r.decided_at ? <div className="mt-1 whitespace-nowrap text-[13px] text-slate-500">{fmtDT(r.decided_at)}</div> : null}
+                    </td>
+                    <td className={deskTdCls}>
+                      {isPending ? (
+                        <select value={storePick[r.id] ?? ""} onChange={(e) => setStorePick((p) => ({ ...p, [r.id]: e.target.value }))}
+                          className="h-10 w-[200px] rounded-lg border border-slate-200 bg-white px-2 text-[14px] text-slate-800 outline-none focus:border-cyan-500">
+                          <option value="">Selecione…</option>
+                          {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                        </select>
+                      ) : <span className="text-slate-400">—</span>}
+                    </td>
+                    <td className={deskTdCls}>
+                      {isPending ? (
+                        <div className="flex items-center gap-3 whitespace-nowrap">
+                          <button type="button" onClick={() => approveRequest(r)}
+                            className="flex h-10 items-center rounded-xl bg-cyan-600 px-4 text-[14px] font-semibold text-white hover:bg-cyan-700">Aprovar</button>
+                          <button type="button" onClick={() => rejectRequest(r)} className="font-semibold text-red-600 hover:underline">Rejeitar</button>
+                        </div>
+                      ) : <span className="text-slate-400">—</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </DeskTable>
+          )}
+        </div>
+      </DeskCard>
+    </div>
+    </>
   );
 }

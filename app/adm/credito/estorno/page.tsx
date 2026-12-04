@@ -4,6 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { PageHeader, Card, Select, Badge, StatCard } from "@/app/components/ui";
+import {
+  DeskHeader, DeskNotice, DeskKpis, DeskCard, DeskTable, DeskEmpty, DeskPill, DeskField,
+  dIcons, deskSelectCls, deskInputCls, deskBtnPrimary, deskBtnSecondary, deskBtnOutline, deskLink, deskTdCls, deskTrCls,
+} from "@/app/components/desk";
 
 function money(n: number) {
   return (Number(n) || 0).toLocaleString("pt-BR", {
@@ -290,7 +294,8 @@ export default function EstornoCreditoPage() {
   const storeName = stores.find((s) => s.id === selectedStore)?.name ?? "";
 
   return (
-    <div className="space-y-6">
+    <>
+    <div className="space-y-6 md:hidden">
       <PageHeader
         title="Estorno de crédito em pedidos"
         subtitle="Reverta crédito aplicado incorretamente em pedidos para corrigir o saldo da loja"
@@ -533,5 +538,135 @@ export default function EstornoCreditoPage() {
         </div>
       ) : null}
     </div>
+
+    {/* ===================== COMPUTADOR (layout novo) ===================== */}
+    <div className="hidden space-y-6 md:block">
+      <DeskHeader
+        title="Estorno de crédito"
+        subtitle="Reverta crédito aplicado por engano em pedidos e corrija o saldo da loja."
+        actions={<>
+          <button type="button" onClick={() => router.push("/adm/credito")} className={deskBtnSecondary}>Extrato de crédito</button>
+          <button type="button" onClick={() => router.push("/adm/lojas")} className={deskBtnOutline}>Lojas</button>
+        </>}
+      />
+
+      <DeskNotice tone="amber">
+        <b>Como usar:</b> escolha a loja, marque os pedidos com crédito aplicado por engano e clique em <b>Estornar selecionados</b>.
+        O crédito volta para o saldo da loja. Pedidos pagos 100% com crédito voltam para <b>não pago</b>; com crédito parcial, só o crédito é zerado.
+        Depois, ajuste o saldo em <b>Lojas → Crédito</b>.
+      </DeskNotice>
+
+      {msg ? <DeskNotice>{msg}</DeskNotice> : null}
+      {successMsg ? (
+        <DeskNotice tone="green">
+          <b>{successMsg}</b> Agora acesse{" "}
+          <button type="button" className="font-semibold underline" onClick={() => router.push("/adm/lojas")}>Lojas → Crédito</button>{" "}
+          para deixar o saldo no valor correto.
+        </DeskNotice>
+      ) : null}
+
+      <DeskCard pad="p-5">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-end gap-4">
+          <DeskField label="Loja">
+            <select value={selectedStore} className={deskSelectCls}
+              onChange={(e) => { setSelectedStore(e.target.value); setConfirmStep(false); setMsg(""); setSuccessMsg(""); }}>
+              <option value="">Selecione uma loja…</option>
+              {stores.map((s) => <option key={s.id} value={s.id}>{s.name ?? s.id}</option>)}
+            </select>
+          </DeskField>
+          {balance !== null && selectedStore ? (
+            <div className="flex h-12 items-center justify-between rounded-xl bg-slate-50 px-4">
+              <span className="text-[15px] text-slate-600">Saldo atual da loja</span>
+              <span className="text-[20px] font-extrabold text-slate-900">{money(balance)}</span>
+            </div>
+          ) : null}
+        </div>
+      </DeskCard>
+
+      {selectedStore ? (
+        <>
+          <DeskKpis items={[
+            { label: "Pedidos selecionados", value: String(selectedIds.size), icon: dIcons.check, tone: "cyan" },
+            { label: "Crédito a estornar", value: money(totalSelected), icon: dIcons.money, tone: "amber" },
+            { label: "Saldo após estorno", value: balance !== null ? money(balance + totalSelected) : "-", icon: dIcons.tag, tone: "green" },
+          ]} />
+
+          <DeskCard
+            pad="p-5"
+            title="Pedidos com crédito aplicado"
+            subtitle={loading ? "Carregando…" : `${orders.length} pedido(s) de ${storeName}`}
+            right={orders.length > 0 && !loading ? (
+              <button type="button" onClick={toggleAll} disabled={working} className={deskLink}>{allSelected ? "Desmarcar todos" : "Selecionar todos"}</button>
+            ) : null}
+          >
+            {loading ? (
+              <DeskEmpty>Carregando pedidos…</DeskEmpty>
+            ) : orders.length === 0 ? (
+              <DeskEmpty>Nenhum pedido com crédito aplicado para esta loja.</DeskEmpty>
+            ) : (
+              <DeskTable minWidth={760} headers={["", "Pedido", "Pagamento", "Tipo", "Crédito aplicado", ""]}>
+                {orders.map((o) => {
+                  const checked = selectedIds.has(o.id);
+                  const full = o.payment_method === "PREPAGO";
+                  return (
+                    <tr key={o.id} onClick={() => !working && toggleOrder(o.id)} className={[deskTrCls, "cursor-pointer", checked ? "bg-cyan-50/60" : ""].join(" ")}>
+                      <td className={deskTdCls + " w-10"}>
+                        <input type="checkbox" checked={checked} readOnly disabled={working} className="h-5 w-5 accent-cyan-600" />
+                      </td>
+                      <td className={deskTdCls}>
+                        <div className="font-bold text-slate-900">Pedido {o.id.slice(0, 8)}</div>
+                        <div className="text-[13px] text-slate-500">{fmtBR(o.submitted_at ?? o.created_at)}{o.status ? ` · ${o.status}` : ""}</div>
+                      </td>
+                      <td className={deskTdCls}>
+                        <DeskPill tone={o.is_paid ? "green" : "red"}>{o.is_paid ? "Pago" : "Não pago"}</DeskPill>
+                        {o.payment_method && o.payment_method !== "PREPAGO" ? <div className="mt-1 text-[13px] text-slate-500">{o.payment_method}</div> : null}
+                      </td>
+                      <td className={deskTdCls}><DeskPill tone={full ? "blue" : "cyan"}>{full ? "100% crédito" : "Crédito parcial"}</DeskPill></td>
+                      <td className={deskTdCls + " whitespace-nowrap font-bold text-slate-900"}>{money(o.credit_applied)}</td>
+                      <td className={deskTdCls}>
+                        <a href={`/adm/pedidos/${o.id}`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className={deskLink}>Ver pedido</a>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </DeskTable>
+            )}
+
+            {orders.length > 0 && !loading ? (
+              <div className="mt-5 space-y-4 border-t border-slate-100 pt-5">
+                <DeskField label="Motivo / observação">
+                  <input type="text" value={note} onChange={(e) => setNote(e.target.value)} disabled={working}
+                    placeholder="Ex.: Correção — crédito gerado a maior em 24/06/2025" className={deskInputCls} />
+                </DeskField>
+                {!confirmStep ? (
+                  <div className="flex justify-end">
+                    <button type="button" disabled={working || selectedIds.size === 0} className={deskBtnPrimary}
+                      onClick={() => { if (selectedIds.size === 0) { setMsg("Selecione ao menos um pedido."); return; } setMsg(""); setConfirmStep(true); }}>
+                      Estornar selecionados ({selectedIds.size})
+                    </button>
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-red-200 bg-red-50 p-5">
+                    <div className="text-[17px] font-bold text-red-800">Confirmar estorno de {selectedIds.size} pedido(s)?</div>
+                    <div className="mt-1 text-[15px] text-red-700">
+                      <b>{money(totalSelected)}</b> volta para o saldo de <b>{storeName}</b>. Pedidos pagos 100% com crédito voltam para <b>não pago</b>.
+                      Isso cria lançamentos no extrato e não pode ser desfeito automaticamente.
+                    </div>
+                    <div className="mt-4 flex justify-end gap-3">
+                      <button type="button" onClick={() => setConfirmStep(false)} disabled={working} className={deskBtnSecondary}>Cancelar</button>
+                      <button type="button" onClick={doReversal} disabled={working}
+                        className="flex h-12 items-center rounded-xl bg-red-600 px-5 text-[16px] font-semibold text-white hover:bg-red-700 disabled:opacity-40">
+                        {working ? "Processando…" : "Confirmar estorno"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </DeskCard>
+        </>
+      ) : null}
+    </div>
+    </>
   );
 }

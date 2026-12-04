@@ -6,6 +6,10 @@ import { supabase } from "@/lib/supabaseClient";
 import { requireAdminOrRedirect } from "@/lib/requireAdmin";
 import { PageHeader, Card, Input, Badge, StatCard } from "@/app/components/ui";
 import {
+  DeskHeader, DeskRefreshButton, DeskNotice, DeskKpis, DeskCard, DeskSearch, DeskTable, DeskEmpty, DeskPill, DeskModal,
+  DeskField, DeskBottomBar, DIcon, dIcons, deskInputCls, deskBtnPrimary, deskBtnSecondary, deskLink, deskTdCls, deskTrCls,
+} from "@/app/components/desk";
+import {
   ADMIN_PERMISSION_FIELDS,
   clonePermissions,
   EMPTY_ADMIN_PERMISSIONS,
@@ -164,6 +168,12 @@ export default function AdmUsuariosPage() {
 
   const [admins, setAdmins] = useState<AdminListRow[]>([]);
   const [savingPermissionUserId, setSavingPermissionUserId] = useState<string | null>(null);
+
+  // computador (só tela)
+  const [dView, setDView] = useState<"list" | "form">("list");
+  const [dQ, setDQ] = useState("");
+  const [dEditId, setDEditId] = useState<string | null>(null);
+  const [dPendingCreate, setDPendingCreate] = useState(false);
 
   async function bootstrap() {
     const ok = await requireAdminOrRedirect(router);
@@ -403,8 +413,23 @@ export default function AdmUsuariosPage() {
     return Array.from(map.entries());
   }, []);
 
+  // ===== computador =====
+  const dAdmins = admins.filter((a) => {
+    const q = dQ.trim().toLowerCase();
+    return !q || (a.email || "").toLowerCase().includes(q) || (a.store_name || "").toLowerCase().includes(q);
+  });
+  function dNew() { setNome(""); setEmail(""); setSenha(""); setMensagem(""); setTone("slate"); setPermissions(clonePermissions(EMPTY_ADMIN_PERMISSIONS)); setDView("form"); window.scrollTo(0, 0); }
+  function dBack() { setMensagem(""); setTone("slate"); setDView("list"); }
+  function dCreate() { setDPendingCreate(true); criarUsuario(); }
+  useEffect(() => {
+    if (!dPendingCreate || working) return;
+    setDPendingCreate(false);
+    if (tone === "green") { setDView("list"); window.scrollTo(0, 0); }
+  }, [dPendingCreate, working, tone]);
+
   return (
-    <div className="space-y-6">
+    <>
+    <div className="space-y-6 md:hidden">
       <PageHeader
         title="Usuários"
         subtitle="Crie administradores e defina exatamente o que cada um pode acessar."
@@ -695,5 +720,191 @@ export default function AdmUsuariosPage() {
         </>
       ) : null}
     </div>
+
+      {/* ===================== COMPUTADOR (layout novo) ===================== */}
+      <div className="hidden md:block">
+        {dView === "list" ? (
+          <div className="space-y-6">
+            <DeskHeader
+              title="Usuários"
+              subtitle="Administradores do portal e o que cada um pode acessar."
+              actions={<>
+                <DeskRefreshButton onClick={loadAdmins} loading={loading} disabled={working} />
+                <button type="button" onClick={dNew} className={deskBtnPrimary}>
+                  <DIcon strokeWidth={2.2}>{dIcons.plus}</DIcon>
+                  Novo administrador
+                </button>
+              </>}
+            />
+
+            {mensagem ? <DeskNotice tone={tone === "green" ? "green" : tone === "red" ? "red" : "blue"}>{mensagem}</DeskNotice> : null}
+
+            <DeskKpis items={[
+              { label: "Administradores", value: loading ? "…" : String(admins.length), icon: dIcons.users, tone: "cyan" },
+              { label: "Acesso total", value: loading ? "…" : String(admins.filter((a) => ADMIN_PERMISSION_FIELDS.every((f) => !!clonePermissions(a.permissions)[f.key])).length), icon: dIcons.check, tone: "green" },
+              { label: "Acesso parcial", value: loading ? "…" : String(admins.filter((a) => !ADMIN_PERMISSION_FIELDS.every((f) => !!clonePermissions(a.permissions)[f.key])).length), icon: dIcons.layers, tone: "amber" },
+            ]} />
+
+            <DeskCard pad="p-5">
+              <DeskSearch value={dQ} onChange={setDQ} placeholder="Buscar por email ou loja" />
+              <div className="mt-4">
+                {loading ? (
+                  <DeskEmpty>Carregando administradores…</DeskEmpty>
+                ) : dAdmins.length === 0 ? (
+                  <DeskEmpty>Nenhum administrador encontrado.</DeskEmpty>
+                ) : (
+                  <DeskTable minWidth={780} headers={["Usuário", "Acessos liberados", "Loja vinculada", "Situação", "Ações"]}>
+                    {dAdmins.map((admin) => {
+                      const perms = clonePermissions(admin.permissions);
+                      const n = ADMIN_PERMISSION_FIELDS.filter((f) => !!perms[f.key]).length;
+                      const all = n === ADMIN_PERMISSION_FIELDS.length;
+                      return (
+                        <tr key={admin.id} className={deskTrCls}>
+                          <td className={deskTdCls}>
+                            <button type="button" onClick={() => setDEditId(admin.id)} className="group flex items-center gap-3 text-left">
+                              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-cyan-600 text-[14px] font-bold uppercase text-white">
+                                {(admin.email || "?").slice(0, 2)}
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block font-bold text-slate-900 group-hover:text-cyan-700">{admin.email || "-"}</span>
+                                <span className="block text-[13px] text-slate-500">Criado em {fmtDateTime(admin.created_at)}</span>
+                              </span>
+                            </button>
+                          </td>
+                          <td className={deskTdCls}>
+                            <DeskPill tone={all ? "green" : n === 0 ? "slate" : "amber"}>{all ? "Acesso total" : `${n} de ${ADMIN_PERMISSION_FIELDS.length}`}</DeskPill>
+                          </td>
+                          <td className={deskTdCls + " text-slate-700"}>{admin.store_id ? admin.store_name || admin.store_id : "Nenhuma"}</td>
+                          <td className={deskTdCls}>
+                            <DeskPill tone={admin.approved ? "green" : "slate"}>{admin.approved ? "Aprovado" : "Não aprovado"}</DeskPill>
+                          </td>
+                          <td className={deskTdCls}>
+                            <button type="button" onClick={() => setDEditId(admin.id)} className={deskLink}>Editar permissões</button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </DeskTable>
+                )}
+              </div>
+            </DeskCard>
+
+            {(() => {
+              const admin = admins.find((a) => a.id === dEditId);
+              if (!admin) return null;
+              const perms = clonePermissions(admin.permissions);
+              const saving = savingPermissionUserId === admin.id;
+              const setPerm = (key: keyof AdminPermissions, checked: boolean) =>
+                setAdmins((prev) => prev.map((item) => (item.id === admin.id ? { ...item, permissions: { ...clonePermissions(item.permissions), [key]: checked } } : item)));
+              return (
+                <DeskModal
+                  open
+                  width={760}
+                  onClose={() => { setDEditId(null); loadAdmins(); }}
+                  title="Permissões do administrador"
+                  subtitle={admin.email || admin.id}
+                  footer={<>
+                    <button type="button" onClick={() => { setDEditId(null); loadAdmins(); }} disabled={saving} className={deskBtnSecondary}>Cancelar</button>
+                    <button type="button" disabled={saving} className={deskBtnPrimary}
+                      onClick={async () => { await saveExistingPermissions(admin.id, perms); setDEditId(null); }}>
+                      {saving ? "Salvando…" : "Salvar permissões"}
+                    </button>
+                  </>}
+                >
+                  <div className="space-y-5">
+                    {groupedPermissionFields.map(([group, fields]) => (
+                      <div key={group}>
+                        <div className="mb-2 text-[15px] font-bold text-slate-900">{group}</div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {fields.map((field) => (
+                            <label key={field.key} className={["flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-[15px]", perms[field.key] ? "border-cyan-200 bg-cyan-50/60" : "border-slate-200 bg-white"].join(" ")}>
+                              <input type="checkbox" checked={!!perms[field.key]} onChange={(e) => setPerm(field.key, e.target.checked)} className="h-5 w-5 accent-cyan-600" />
+                              <span className="font-medium text-slate-800">{field.label}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </DeskModal>
+              );
+            })()}
+          </div>
+        ) : (
+          <div className="space-y-6 pb-28">
+            <DeskHeader title="Novo administrador" subtitle="Informe os dados de acesso e marque o que a pessoa pode usar." back={{ onClick: dBack, label: "Voltar para usuários" }} />
+
+            {mensagem && tone !== "green" ? <DeskNotice tone={tone === "red" ? "red" : "blue"}>{mensagem}</DeskNotice> : null}
+
+            <div className="grid grid-cols-[minmax(0,1fr)_320px] gap-6">
+              <div className="space-y-6">
+                <DeskCard title="Dados de acesso">
+                  <div className="grid grid-cols-3 gap-4">
+                    <DeskField label="Nome" req><input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome do administrador" className={deskInputCls} /></DeskField>
+                    <DeskField label="Email" req><input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@dominio.com" className={deskInputCls} /></DeskField>
+                    <DeskField label="Senha" req><input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="Senha" className={deskInputCls} /></DeskField>
+                  </div>
+                </DeskCard>
+
+                <DeskCard
+                  title="Permissões"
+                  subtitle="O que estiver desmarcado fica escondido no menu e bloqueado."
+                  right={<>
+                    <button type="button" onClick={() => setPermissions(clonePermissions(FULL_ADMIN_PERMISSIONS))} className={deskLink}>Marcar tudo</button>
+                    <span className="h-5 w-px bg-slate-200" />
+                    <button type="button" onClick={() => setPermissions(clonePermissions(EMPTY_ADMIN_PERMISSIONS))} className={deskLink}>Limpar</button>
+                  </>}
+                >
+                  <div className="space-y-5">
+                    {groupedPermissionFields.map(([group, fields]) => (
+                      <div key={group}>
+                        <div className="mb-2 text-[15px] font-bold text-slate-900">{group}</div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {fields.map((field) => (
+                            <label key={field.key} className={["flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-[15px]", permissions[field.key] ? "border-cyan-200 bg-cyan-50/60" : "border-slate-200 bg-white"].join(" ")}>
+                              <input type="checkbox" checked={permissions[field.key]} onChange={(e) => setPermissions((prev) => ({ ...prev, [field.key]: e.target.checked }))} className="h-5 w-5 accent-cyan-600" />
+                              <span className="font-medium text-slate-800">{field.label}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </DeskCard>
+              </div>
+
+              <div className="space-y-6">
+                <DeskCard title="Resumo">
+                  <div className="space-y-3 text-[15px]">
+                    {[
+                      ["Nome", nome.trim() || "—"],
+                      ["Email", email.trim() || "—"],
+                      ["Senha", senha ? "Preenchida" : "—"],
+                      ["Permissões", `${totalSelected} de ${ADMIN_PERMISSION_FIELDS.length}`],
+                    ].map(([k, v]) => (
+                      <div key={k} className="flex items-start justify-between gap-3">
+                        <span className="text-slate-500">{k}</span>
+                        <span className="max-w-[170px] truncate text-right font-semibold text-slate-900">{v}</span>
+                      </div>
+                    ))}
+                  </div>
+                </DeskCard>
+                <div className="rounded-2xl border border-cyan-100 bg-cyan-50/70 p-5 text-[15px] text-slate-700">
+                  <div className="mb-1 font-bold text-slate-900">Como funciona</div>
+                  O novo administrador entra com o email e a senha informados e vê no menu só o que foi liberado. Ele não fica vinculado a nenhuma loja.
+                </div>
+              </div>
+            </div>
+
+            <DeskBottomBar left={<><span className="text-red-500">*</span> Campos obrigatórios</>}>
+              <button type="button" onClick={dBack} disabled={working} className={deskBtnSecondary}>Cancelar</button>
+              <button type="button" onClick={dCreate} disabled={!canSubmit} className={deskBtnPrimary}>
+                {working ? "Criando…" : "Criar administrador"}
+              </button>
+            </DeskBottomBar>
+          </div>
+        )}
+      </div>
+    </>
   );
 }
