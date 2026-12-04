@@ -8,6 +8,7 @@ import { submitManualPayment, type ManualPaymentPatch } from "@/lib/manualPaymen
 import ManualPaymentModal from "@/app/components/ManualPaymentModal";
 import InstallmentsCard from "@/app/components/InstallmentsCard";
 import MobileOrderDetail from "./MobileOrderDetail";
+import { orderCode } from "../MobileOrders";
 
 import {
   PageHeader,
@@ -503,6 +504,12 @@ export default function AdmPedidoDetalhePage() {
   const [focusDoc, setFocusDoc] = useState<FocusNfeDocRow | null>(null);
   const [focusLoading, setFocusLoading] = useState(false);
   const [focusRefreshing, setFocusRefreshing] = useState(false);
+
+  // computador: estados só de tela
+  const [dMore, setDMore] = useState(false);
+  const [dStoreOpen, setDStoreOpen] = useState(false);
+  const [dNotesTab, setDNotesTab] = useState<"notes" | "history">("notes");
+  const [dShowOriginal, setDShowOriginal] = useState(false);
 
   const lockedByLogistics = useMemo(() => {
     return (order?.logistic_status ?? null) === "ENTREGUE";
@@ -1572,117 +1579,79 @@ export default function AdmPedidoDetalhePage() {
         }
       `}</style>
 
-      <div className="no-print">
-        <PageHeader
-          title="Detalhe do pedido"
-          subtitle={`ID: ${order.id}`}
-          right={
-            <div className="w-full lg:min-w-[860px] xl:min-w-[980px]">
-              <div className="grid gap-3 lg:grid-cols-2">
-                <HeaderActionPanel title="Navegação e utilidades">
-                  <div className="flex items-center">
-                    {edited ? (
-                      <Badge tone="blue">
-                        EDITADO {order.edited_at ? `• ${fmtDT(order.edited_at)}` : ""}
-                      </Badge>
-                    ) : (
-                      <Badge tone="neutral">ORIGINAL</Badge>
-                    )}
-                  </div>
-
-                  <Link href={logisticsHref} className="block">
-                    <SecondaryActionButton fullWidth={false}>
-                      Ir para logística
-                    </SecondaryActionButton>
-                  </Link>
-
-                  <Link href={fiscalHref} className="block">
-                    <SecondaryActionButton fullWidth={false}>
-                      Ir para emissão fiscal
-                    </SecondaryActionButton>
-                  </Link>
-
-                  <SecondaryActionButton
-                    fullWidth={false}
-                    onClick={() => router.push("/adm/pedidos")}
-                  >
-                    Voltar
-                  </SecondaryActionButton>
-
-                  <SecondaryActionButton
-                    fullWidth={false}
-                    onClick={() => loadAll(order.id)}
-                    disabled={saving}
-                  >
-                    Recarregar
-                  </SecondaryActionButton>
-
-                  <SecondaryActionButton fullWidth={false} onClick={handlePrint}>
-                    Imprimir
-                  </SecondaryActionButton>
-                </HeaderActionPanel>
-
-                <HeaderActionPanel
-                  title={editMode ? "Edição do pedido" : "Ações do pedido"}
-                  accent="cyan"
-                >
-                  <SecondaryActionButton
-                    fullWidth={false}
-                    onClick={openSplitModal}
-                    disabled={saving || editMode || lockedByLogistics}
-                  >
-                    Gerar pedido parcial
-                  </SecondaryActionButton>
-
-                  {!editMode ? (
-                    <PrimaryActionButton
-                      fullWidth={false}
-                      onClick={() => router.push(`/adm/pedidos/${order.id}?edit=1`)}
-                      disabled={saving || lockedByLogistics}
-                    >
-                      Editar itens
-                    </PrimaryActionButton>
-                  ) : (
-                    <>
-                      <SecondaryActionButton
-                        fullWidth={false}
-                        onClick={cancelEdits}
-                        disabled={saving}
-                      >
-                        Cancelar
-                      </SecondaryActionButton>
-
-                      <PrimaryActionButton
-                        fullWidth={false}
-                        onClick={saveEdits}
-                        disabled={saving || lockedByLogistics}
-                      >
-                        {saving ? "Salvando..." : "Salvar alterações"}
-                      </PrimaryActionButton>
-                    </>
-                  )}
-
-                  <SecondaryActionButton
-                    fullWidth={false}
-                    danger
-                    onClick={deleteThisOrder}
-                    disabled={saving}
-                  >
-                    Excluir
-                  </SecondaryActionButton>
-                </HeaderActionPanel>
-              </div>
+      {/* ===== topo (computador) ===== */}
+      <div className="no-print flex items-start justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <button type="button" onClick={() => router.push("/adm/pedidos")} title="Voltar para pedidos"
+            className="mt-1.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-700 hover:bg-slate-100">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6"><path d="M19 12H5" /><path d="M11 6l-6 6 6 6" /></svg>
+          </button>
+          <div>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="whitespace-nowrap text-[34px] font-extrabold leading-tight tracking-[-0.03em] text-slate-900">Pedido {orderCode(order.id)}</h1>
+              {edited ? <span className="rounded-full bg-sky-50 px-3 py-1 text-[13px] font-semibold text-sky-700">Editado{order.edited_at ? ` · ${fmtDT(order.edited_at)}` : ""}</span> : null}
             </div>
-          }
-        />
+            <div className="text-[16px] text-slate-500">
+              Criado em {order.created_at ? `${new Date(order.created_at).toLocaleDateString("pt-BR")} às ${new Date(order.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "—"}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-3">
+          {editMode ? (
+            <>
+              <button type="button" onClick={cancelEdits} disabled={saving}
+                className="flex h-12 items-center rounded-xl border border-slate-300 bg-white px-5 text-[16px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">
+                Cancelar
+              </button>
+              <button type="button" onClick={saveEdits} disabled={saving || lockedByLogistics}
+                className="flex h-12 items-center rounded-xl bg-cyan-600 px-5 text-[16px] font-semibold text-white hover:bg-cyan-700 disabled:opacity-40">
+                {saving ? "Salvando…" : "Salvar alterações"}
+              </button>
+            </>
+          ) : null}
+          <button type="button" onClick={handlePrint}
+            className="flex h-12 items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 text-[16px] font-semibold text-slate-800 hover:bg-slate-50">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 14h10v7H7z" /></svg>
+            Imprimir
+          </button>
+          <div className="relative">
+            <button type="button" onClick={() => setDMore((v) => !v)}
+              className="flex h-12 items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 text-[16px] font-semibold text-slate-800 hover:bg-slate-50">
+              Mais ações
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M6 9l6 6 6-6" /></svg>
+            </button>
+            {dMore ? (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setDMore(false)} />
+                <div className="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
+                  {[
+                    { label: "Recarregar", run: () => loadAll(order.id), disabled: saving },
+                    { label: "Editar itens", run: () => router.push(`/adm/pedidos/${order.id}?edit=1`), disabled: saving || lockedByLogistics || editMode },
+                    { label: "Gerar pedido parcial", run: openSplitModal, disabled: saving || editMode || lockedByLogistics },
+                    { label: "Abater crédito", run: openCreditModal, disabled: saving || creditBalance <= 0 },
+                    { label: "Ir para logística", run: () => router.push(logisticsHref), disabled: false },
+                    { label: "Ir para emissão fiscal", run: () => router.push(fiscalHref), disabled: false },
+                  ].map((a) => (
+                    <button key={a.label} type="button" disabled={a.disabled} onClick={() => { setDMore(false); a.run(); }}
+                      className="block w-full px-4 py-2.5 text-left text-[15px] text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">
+                      {a.label}
+                    </button>
+                  ))}
+                  <div className="my-1 border-t border-slate-100" />
+                  <button type="button" disabled={saving} onClick={() => { setDMore(false); deleteThisOrder(); }}
+                    className="block w-full px-4 py-2.5 text-left text-[15px] font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40">
+                    Excluir pedido
+                  </button>
+                </div>
+              </>
+            ) : null}
+          </div>
+        </div>
       </div>
 
       {msg ? (
-        <div className="no-print">
-          <Card>
-            <div className="whitespace-pre-wrap text-sm text-red-600">{msg}</div>
-          </Card>
-        </div>
+        <div className="no-print whitespace-pre-wrap rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[15px] text-red-700">{msg}</div>
       ) : null}
 
       {/* Alerta de entrega contestada */}
@@ -1846,462 +1815,375 @@ export default function AdmPedidoDetalhePage() {
           </div>
         </div>
 
-        <div className="rounded-[24px] border border-slate-200 bg-[linear-gradient(180deg,#fbfdff_0%,#f6fafc_100%)] p-4 shadow-sm sm:rounded-[30px] sm:p-5 md:p-6 print-section">
-          <SectionTitle
-            title="Resumo do pedido"
-            subtitle="Visão rápida para operação, financeiro e expedição"
-            right={
-              <div className="no-print">
-                <Badge tone={statusBadgeTone(order.status) as any}>{order.status}</Badge>
+        {/* ===== conteúdo (computador) ===== */}
+        <div className="space-y-6">
+          {(() => {
+            const ls = order.logistic_status ?? "RECEBIDO";
+            const method = order.payment_method === "PIX" ? "Pix" : order.payment_method === "CARTAO" ? "Cartão" : order.payment_method === "BOLETO" ? "Boleto" : "";
+            const payPill = order.is_paid
+              ? { t: method ? `Pago · ${method}` : "Pago", c: "bg-emerald-50 text-emerald-700" }
+              : overdue ? { t: "Vencido", c: "bg-red-50 text-red-600" } : { t: "Pendente", c: "bg-amber-50 text-amber-700" };
+            const logPill = ls === "ENTREGUE" ? "bg-emerald-50 text-emerald-700" : ls === "SAIU_PARA_ENTREGA" ? "bg-sky-50 text-sky-700" : ls === "EM_SEPARACAO" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-700";
+            const cityUf = [storeInfo?.city, storeInfo?.state].filter(Boolean).join("/");
+            const card = "rounded-2xl border border-slate-100 bg-white p-6 shadow-[0_4px_18px_rgba(15,23,42,0.06)]";
+            const row = "grid grid-cols-[118px_minmax(0,1fr)] items-center gap-3 border-b border-slate-100 py-2.5 text-[15px] last:border-b-0";
+            const field = "h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-[15px] text-slate-900 outline-none focus:border-cyan-500 disabled:bg-slate-50";
+            const StoreIcon = (
+              <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-cyan-50 text-cyan-700">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-8 w-8"><path d="M4 9l1.5-5h13L20 9" /><path d="M4 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 2 3s2-1.3 2-3c0 1.7 1.3 3 3 3s3-1.3 3-3" /><path d="M5 12v8h14v-8" /><path d="M10 20v-5h4v5" /></svg>
               </div>
-            }
-          />
+            );
+            const history = [
+              { label: "Pedido criado", at: order.created_at },
+              { label: "Enviado pela loja", at: order.submitted_at },
+              { label: "Aprovado", at: order.approved_at },
+              { label: "Editado pelo administrador", at: order.edited_at },
+              { label: "Pagamento registrado", at: order.paid_at },
+              { label: "Entregue", at: order.delivered_at },
+              { label: "Entrega contestada", at: order.delivery_disputed_at },
+            ].filter((h) => !!h.at).sort((a, b) => String(a.at).localeCompare(String(b.at)));
 
-          <div className="no-print mt-4 flex flex-wrap gap-2">
-            <Badge tone={logisticTone(order.logistic_status)}>
-              {logisticLabel(order.logistic_status)}
-            </Badge>
-
-            {order.delivery_confirmation_status === "CONTESTADA" ? (
-              <Badge tone="red">Entrega contestada</Badge>
-            ) : lockedByLogistics ? (
-              <Badge tone="green">Fluxo concluído</Badge>
-            ) : order.logistic_status === "SAIU_PARA_ENTREGA" ? (
-              <Badge tone="blue">Em rota</Badge>
-            ) : order.logistic_status === "EM_SEPARACAO" ? (
-              <Badge tone="yellow">Operação em andamento</Badge>
-            ) : (
-              <Badge tone="neutral">Aguardando operação</Badge>
-            )}
-          </div>
-
-          <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-            <SummaryBox title="Itens" value={fmtBRL(totalItens)} />
-            <SummaryBox title="Frete" value={fmtBRL(frete)} />
-            <SummaryBox title="Crédito abatido" value={`- ${fmtBRL(creditApplied)}`} />
-            <SummaryBox title="Total líquido" value={fmtBRL(totalLiquido)} />
-            <SummaryBox
-              title="Saldo da loja"
-              value={fmtBRL(creditBalance)}
-              subtitle="Disponível para abatimento"
-            />
-          </div>
-        </div>
-
-        <div className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:rounded-[30px] sm:p-5 md:p-6 print-section">
-          <SectionTitle
-            title="NF-e / Focus"
-            subtitle="Acompanhe a emissão já iniciada e navegue para a área fiscal"
-            right={
-              <div className="no-print flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-                {focusDoc ? (
-                  <Badge tone={toneForNfeStatus(focusDoc.status) as any}>
-                    {focusDoc.status || "Sem status"}
-                  </Badge>
-                ) : (
-                  <Badge tone="neutral">Sem NF-e</Badge>
-                )}
-
-                <SecondaryActionButton
-                  fullWidth
-                  onClick={refreshFocusStatus}
-                  disabled={!focusDoc?.reference || focusRefreshing}
-                >
-                  {focusRefreshing ? "Consultando..." : "Consultar status"}
-                </SecondaryActionButton>
-
-                <Link href={fiscalHref} className="w-full sm:w-auto">
-                  <PrimaryActionButton fullWidth>Ir para emissão fiscal</PrimaryActionButton>
-                </Link>
-              </div>
-            }
-          />
-
-          <div className="mt-6 grid gap-6 xl:grid-cols-2">
-            <div className="rounded-[22px] border border-slate-200 bg-slate-50 p-4">
-              <div className="space-y-3">
-                <InfoPair label="Status" value={focusDoc?.status || "-"} />
-                <InfoPair label="Referência" value={focusDoc?.reference || `PED-${order.id}`} />
-                <InfoPair label="Número" value={focusDoc?.numero || "-"} />
-                <InfoPair label="Série" value={focusDoc?.serie || "-"} />
-                <InfoPair label="Chave" value={focusDoc?.chave || "-"} />
-                <InfoPair label="Protocolo" value={focusDoc?.protocolo || "-"} />
-                <InfoPair label="Criado em" value={fmtDT(focusDoc?.created_at)} />
-                <InfoPair label="Atualizado em" value={fmtDT(focusDoc?.updated_at)} />
-              </div>
-            </div>
-
-            <div className="rounded-[22px] border border-slate-200 bg-white p-4">
-              <div className="space-y-3">
-                <div>
-                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Links do documento
+            return (
+              <>
+                {/* resumo */}
+                <div className="flex items-center gap-5 rounded-2xl border border-slate-100 bg-white px-6 py-5 shadow-[0_4px_18px_rgba(15,23,42,0.06)]">
+                  {StoreIcon}
+                  <div className="min-w-0">
+                    <div className="truncate text-[21px] font-bold uppercase text-slate-900">{storeInfo?.name ?? "Loja não vinculada"}</div>
+                    <div className="text-[16px] text-slate-500">{cityUf || "—"}</div>
                   </div>
-                  <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                    {focusDoc?.url_danfe ? (
-                      <a
-                        href={focusDoc.url_danfe}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="no-print inline-flex h-11 items-center justify-center rounded-[18px] border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-[0_6px_18px_rgba(15,23,42,0.05)] hover:bg-slate-50"
-                      >
-                        Abrir DANFE
-                      </a>
-                    ) : (
-                      <Badge tone="neutral">DANFE indisponível</Badge>
-                    )}
-
-                    {focusDoc?.url_xml ? (
-                      <a
-                        href={focusDoc.url_xml}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="no-print inline-flex h-11 items-center justify-center rounded-[18px] border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-[0_6px_18px_rgba(15,23,42,0.05)] hover:bg-slate-50"
-                      >
-                        Abrir XML
-                      </a>
-                    ) : (
-                      <Badge tone="neutral">XML indisponível</Badge>
-                    )}
+                  <div className="mx-2 h-12 w-px bg-slate-200" />
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                    <span className={["whitespace-nowrap rounded-full px-3 py-1 text-[14px] font-semibold", logPill].join(" ")}>{logisticLabel(order.logistic_status)}</span>
+                    <span className={["whitespace-nowrap rounded-full px-3 py-1 text-[14px] font-semibold", payPill.c].join(" ")}>{payPill.t}</span>
+                    {order.delivery_confirmation_status === "CONTESTADA" ? <span className="rounded-full bg-orange-50 px-3 py-1 text-[14px] font-semibold text-orange-700">Entrega contestada</span> : null}
+                    <label className="ml-1 flex items-center gap-2 text-[14px] text-slate-500">
+                      Situação
+                      <select value={order.status} onChange={(e) => updateOrder({ status: e.target.value })} disabled={saving}
+                        className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-[14px] font-semibold text-slate-800 outline-none focus:border-cyan-500">
+                        {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                  <div className="shrink-0 border-l border-slate-200 pl-6 text-right">
+                    <div className="text-[15px] text-slate-500">Total do pedido</div>
+                    <div className="text-[30px] font-extrabold leading-tight tracking-[-0.02em] text-slate-900">{fmtBRL(totalLiquido)}</div>
                   </div>
                 </div>
 
-                <div className="rounded-[18px] border border-slate-200 bg-slate-50 p-3">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Erro / retorno Focus
-                  </div>
-                  <div className="mt-2 whitespace-pre-wrap text-sm text-slate-700">
-                    {focusDoc?.error_message || "Sem mensagem de erro."}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="hidden md:block">{installmentsCard}</div>
-
-        <div className="grid gap-6 xl:grid-cols-2">
-          <div className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:rounded-[30px] sm:p-5 md:p-6 print-section">
-            <SectionTitle title="Status e operação" subtitle="Controle rápido do fluxo do pedido" />
-
-            <div className="mt-6 grid gap-4 md:grid-cols-2">
-              <Select
-                label="Status"
-                value={order.status}
-                onChange={(v) => updateOrder({ status: v })}
-                options={STATUS_OPTIONS.map((s) => ({ value: s, label: s }))}
-              />
-
-              <Select
-                label="Entrega"
-                value={(order.delivery_mode ?? "RETIRADA") as any}
-                onChange={(v) => updateOrder({ delivery_mode: v as any })}
-                options={DELIVERY_OPTIONS.map((s) => ({ value: s, label: s }))}
-              />
-
-              <Input
-                label="Frete (R$)"
-                value={String(Number(order.freight_fee ?? 0))}
-                onChange={(v) => updateOrder({ freight_fee: Number(v) })}
-                type="number"
-              />
-
-              <div className="grid gap-2">
-                <Input
-                  label="Data pagamento"
-                  type="date"
-                  value={isoToDateInput(order.paid_at)}
-                  onChange={(v) =>
-                    askPaymentPassword({
-                      paid_at: v ? dateInputToISO(v) : null,
-                      is_paid: v ? true : false,
-                      payment_method: order.payment_method ?? "PIX",
-                    })
-                  }
-                />
-
-                <Select
-                  label="Forma"
-                  value={order.payment_method ?? "PIX"}
-                  onChange={(v) => updateOrder({ payment_method: v as any })}
-                  options={PAY_METHODS.map((m) => ({ value: m, label: m }))}
-                />
-
-                <Input
-                  label="Vencimento"
-                  type="date"
-                  value={order.due_date ?? ""}
-                  onChange={(v) => updateOrder({ due_date: v || null })}
-                />
-              </div>
-
-              <div className="space-y-2 md:col-span-2">
-                <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Pagamento
-                </div>
-                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-                  <Badge tone={paymentTone(order)}>
-                    {order.is_paid ? "Pago" : overdue ? "Pendente vencido" : "Pendente"}
-                  </Badge>
-
-                  <div className="no-print">
-                    <PrimaryActionButton fullWidth onClick={onTogglePaid} disabled={saving}>
-                      {order.is_paid ? "Marcar como não pago" : "Marcar como pago"}
-                    </PrimaryActionButton>
-                  </div>
-                </div>
-                <div className="text-xs text-slate-500">
-                  {order.paid_at ? `Pago em: ${fmtDT(order.paid_at)}` : "Não pago"}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:rounded-[30px] sm:p-5 md:p-6 print-section">
-            <SectionTitle
-              title="Prazos, crédito e logística"
-              subtitle="Vencimento, previsão de entrega e atalho da operação logística"
-              right={
-                <div className="no-print flex flex-wrap items-center gap-2">
-                  {order.due_date ? (
-                    overdue ? <Badge tone="red">Vencido</Badge> : <Badge tone="green">Financeiro OK</Badge>
-                  ) : (
-                    <Badge tone="neutral">Sem vencimento</Badge>
-                  )}
-
-                  {!order.delivery_forecast ? (
-                    <Badge tone="neutral">Sem previsão</Badge>
-                  ) : forecastOverdue ? (
-                    <Badge tone="red">Entrega atrasada</Badge>
-                  ) : (
-                    <Badge tone="green">Previsão OK</Badge>
-                  )}
-
-                  <Badge tone={logisticTone(order.logistic_status)}>
-                    {logisticLabel(order.logistic_status)}
-                  </Badge>
-                </div>
-              }
-            />
-
-            <div className="mt-6 grid gap-4 md:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Data de vencimento
-                </label>
-                <input
-                  className="h-11 w-full rounded-[18px] border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-slate-300 disabled:bg-slate-50"
-                  type="date"
-                  value={order.due_date ?? ""}
-                  disabled={saving}
-                  onChange={(e) => updateOrder({ due_date: e.target.value || null })}
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Previsão de entrega
-                </label>
-                <input
-                  className="h-11 w-full rounded-[18px] border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-slate-300 disabled:bg-slate-50"
-                  type="date"
-                  value={order.delivery_forecast ?? ""}
-                  disabled={saving}
-                  onChange={(e) => updateOrder({ delivery_forecast: e.target.value || null })}
-                />
-              </div>
-            </div>
-
-            <div className="mt-5 rounded-[22px] border border-slate-200 bg-slate-50 p-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-                <div>
-                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Crédito da loja
-                  </div>
-                  <div className="mt-1 text-lg font-semibold text-slate-900">
-                    {fmtBRL(creditBalance)}
-                  </div>
-                  <div className="mt-1 text-xs text-slate-500">
-                    Abatido neste pedido: {fmtBRL(Number(order.credit_applied ?? 0))}
-                  </div>
-                </div>
-
-                <div className="no-print w-full sm:w-auto">
-                  <PrimaryActionButton fullWidth onClick={openCreditModal} disabled={saving || creditBalance <= 0}>
-                    Abater crédito
-                  </PrimaryActionButton>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-5 rounded-[22px] border border-slate-200 bg-white p-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Operação logística
-              </div>
-
-              <div className="mt-4 grid gap-3 md:grid-cols-2">
-                {order.logistic_status === "ENTREGUE" || order.logistic_status === "SAIU_PARA_ENTREGA" ? (
-                  <div className={["rounded-[18px] border p-4", order.logistic_status === "ENTREGUE" ? "border-green-200 bg-green-50" : "border-blue-200 bg-blue-50"].join(" ")}>
-                    <div className={["text-sm font-semibold", order.logistic_status === "ENTREGUE" ? "text-green-700" : "text-blue-700"].join(" ")}>
-                      🔒 Status bloqueado
-                    </div>
-                    <div className={["mt-1 text-xs", order.logistic_status === "ENTREGUE" ? "text-green-600" : "text-blue-600"].join(" ")}>
-                      {order.logistic_status === "ENTREGUE"
-                        ? "Este pedido foi entregue. O status não pode mais ser alterado manualmente."
-                        : "Este pedido saiu para entrega. O status não pode mais ser alterado manualmente."}
-                    </div>
-                  </div>
-                ) : (
-                  <Select
-                    label="Status logístico"
-                    value={(order.logistic_status ?? "RECEBIDO") as UnifiedLogisticStatus}
-                    onChange={(v) => updateOrder({ logistic_status: v as UnifiedLogisticStatus })}
-                    options={LOG_OPTIONS.map((s) => ({
-                      value: s,
-                      label: s === "RECEBIDO" ? "Recebido" : "Em separação",
-                    }))}
-                  />
-                )}
-
-                <div className="grid gap-2">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Ações
-                  </div>
-                  <div className="no-print flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                    <Link href={logisticsHref} className="w-full sm:w-auto">
-                      <SecondaryActionButton fullWidth>Ir para logística</SecondaryActionButton>
-                    </Link>
-
-                    {order.logistic_status !== "ENTREGUE" && order.logistic_status !== "SAIU_PARA_ENTREGA" ? (
-                      <>
-                        <SecondaryActionButton
-                          fullWidth
-                          onClick={() => updateOrder({ logistic_status: "EM_SEPARACAO" })}
-                          disabled={saving || order.logistic_status === "EM_SEPARACAO"}
-                        >
-                          Marcar em separação
-                        </SecondaryActionButton>
-
-                        {order.delivery_mode !== "RETIRADA" ? (
-                          <SecondaryActionButton
-                            fullWidth
-                            onClick={() => setDispatchModalOpen(true)}
-                            disabled={saving}
-                          >
-                            Saída para entrega
-                          </SecondaryActionButton>
+                <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_400px]">
+                  {/* ===== coluna esquerda ===== */}
+                  <div className="min-w-0 space-y-6">
+                    {/* itens */}
+                    <div className={card}>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <div className="text-[23px] font-bold text-slate-900">Itens do pedido</div>
+                          <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[14px] font-semibold text-slate-700">{items.length} {items.length === 1 ? "produto" : "produtos"}</span>
+                          {lockedByLogistics ? <span className="rounded-lg bg-red-50 px-2.5 py-1 text-[13px] font-semibold text-red-600">Entregue · itens bloqueados</span> : null}
+                          {editMode ? <span className="rounded-lg bg-sky-50 px-2.5 py-1 text-[13px] font-semibold text-sky-700">Editando</span> : null}
+                        </div>
+                        {!editMode ? (
+                          <button type="button" onClick={() => router.push(`/adm/pedidos/${order.id}?edit=1`)} disabled={saving || lockedByLogistics}
+                            className="flex items-center gap-2 text-[16px] font-semibold text-cyan-700 hover:underline disabled:opacity-40 disabled:no-underline">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M14 6l4 4" /></svg>
+                            Editar itens
+                          </button>
                         ) : null}
-                      </>
-                    ) : null}
+                      </div>
+                      {editMode ? <div className="mt-1 text-[14px] text-slate-500">Ajuste as quantidades ou remova itens e depois clique em Salvar alterações, no topo.</div> : null}
 
-                    {/* "Marcar entregue" removido — só via código de confirmação ou Lalamove automático */}
-                    <div className="rounded-[14px] border border-slate-100 bg-slate-50 p-3 text-xs text-slate-500">
-                      🔒 <b>Entregue</b> só é marcado automaticamente — via código do cliente ou Lalamove.
+                      <div className="mt-4 overflow-x-auto">
+                        <table className="w-full border-collapse text-[15px]">
+                          <thead>
+                            <tr className="bg-slate-100 text-left text-[14px] font-semibold text-slate-700">
+                              <th className="rounded-l-lg px-3 py-3">Produto</th>
+                              <th className="px-3 py-3">SKU</th>
+                              <th className="px-3 py-3 text-center">Quantidade</th>
+                              <th className="whitespace-nowrap px-3 py-3 text-right">Valor unitário</th>
+                              <th className="rounded-r-lg px-3 py-3 text-right">Subtotal</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {items.map((it) => {
+                              const unit = it.products?.unit ?? it.unit ?? "";
+                              const unitCost = Number(it.unit_cost ?? 0);
+                              const edit = itemEdits[it.id];
+                              const removed = editMode ? (edit?.removed ?? false) : false;
+                              const qtyStr = editMode ? (edit?.qty ?? String(it.qty ?? 0)) : String(it.qty ?? 0);
+                              const qtyNum = Number(qtyStr.replace(",", ".")) || 0;
+                              const line = removed ? 0 : qtyNum * unitCost;
+                              const pt = packText(it, qtyNum);
+                              return (
+                                <tr key={it.id} className={["border-b border-slate-100", removed ? "opacity-50" : ""].join(" ")}>
+                                  <td className="px-3 py-3">
+                                    <div className="font-bold uppercase text-slate-900">{it.products?.name ?? "-"}</div>
+                                    {pt ? <div className="text-[13px] text-slate-500">{pt}</div> : null}
+                                    {removed ? <span className="text-[13px] font-semibold text-red-600">Removido</span> : null}
+                                  </td>
+                                  <td className="px-3 py-3 font-mono text-[14px] text-slate-700">{it.products?.sku ?? "-"}</td>
+                                  <td className="px-3 py-3 text-center">
+                                    {editMode ? (
+                                      <div className="flex flex-col items-center gap-1.5">
+                                        <input type="number" min={0} step={1} value={qtyStr} disabled={saving || lockedByLogistics || removed}
+                                          onChange={(e) => setItemQty(it.id, e.target.value)}
+                                          className="h-9 w-[72px] rounded-lg border border-slate-200 px-2 text-center text-[15px] outline-none focus:border-cyan-500 disabled:bg-slate-50" />
+                                        <button type="button" onClick={() => toggleRemoveItem(it.id)} disabled={saving || lockedByLogistics}
+                                          className={["h-7 rounded-lg border px-2 text-[12px] font-semibold disabled:opacity-40", removed ? "border-slate-200 text-slate-700" : "border-red-200 text-red-600 hover:bg-red-50"].join(" ")}>
+                                          {removed ? "Desfazer" : "Remover"}
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <span className="whitespace-nowrap text-slate-800">{fmtNumBR(qtyNum)} {unit.toLowerCase()}</span>
+                                    )}
+                                  </td>
+                                  <td className="whitespace-nowrap px-3 py-3 text-right text-slate-800">{fmtBRL(unitCost)}</td>
+                                  <td className="whitespace-nowrap px-3 py-3 text-right font-semibold text-slate-900">{fmtBRL(line)}</td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <div className="ml-auto mt-4 w-full max-w-[300px] space-y-2 text-[16px]">
+                        <div className="flex justify-between text-slate-700"><span>Subtotal</span><span>{fmtBRL(totalItens)}</span></div>
+                        <div className="flex justify-between text-slate-700"><span>Frete</span><span>{fmtBRL(frete)}</span></div>
+                        {creditApplied > 0 ? <div className="flex justify-between text-emerald-700"><span>Crédito abatido</span><span>- {fmtBRL(creditApplied)}</span></div> : null}
+                        <div className="flex justify-between border-t border-slate-200 pt-2 text-[20px] font-extrabold text-slate-900"><span>Total</span><span>{fmtBRL(totalLiquido)}</span></div>
+                      </div>
+
+                      {originalItems && originalItems.length > 0 ? (
+                        <div className="mt-4 border-t border-slate-100 pt-3">
+                          <button type="button" onClick={() => setDShowOriginal((v) => !v)} className="text-[15px] font-semibold text-cyan-700 hover:underline">
+                            {dShowOriginal ? "Esconder pedido original do cliente" : "Ver pedido original do cliente"}
+                          </button>
+                          {dShowOriginal ? (
+                            <div className="mt-3">
+                              <div className="mb-2 text-[13px] text-slate-500">{order.edited_at ? `Cópia salva em ${fmtDT(order.edited_at)}` : "Cópia salva"}</div>
+                              <Table headers={["SKU", "Produto", "Unid.", "Preço", "Qtd", "Qtd/Caixa", "Total"]} rows={originalRows} />
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {installmentsCard}
+
+                    {/* loja */}
+                    <div className={card}>
+                      <div className="text-[23px] font-bold text-slate-900">Dados da loja</div>
+                      <div className="mt-4 flex items-center gap-4">
+                        {StoreIcon}
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-[19px] font-bold uppercase text-slate-900">{storeInfo?.name ?? "-"}</div>
+                          <div className="text-[16px] text-slate-500">{cityUf || "—"}</div>
+                        </div>
+                        <button type="button" onClick={() => setDStoreOpen((v) => !v)} className="flex items-center gap-1 text-[16px] font-semibold text-cyan-700 hover:underline">
+                          {dStoreOpen ? "Esconder cadastro" : "Ver cadastro completo"}
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={["h-5 w-5 transition", dStoreOpen ? "rotate-90" : ""].join(" ")}><path d="M9 6l6 6-6 6" /></svg>
+                        </button>
+                      </div>
+                      {dStoreOpen ? (
+                        <div className="mt-5 grid grid-cols-2 gap-3">
+                          <InfoPair label="Razão social" value={storeInfo?.legal_name ?? "-"} />
+                          <InfoPair label="CNPJ" value={fmtCNPJ(storeInfo?.cnpj)} />
+                          <InfoPair label="IE" value={storeInfo?.ie ?? "-"} />
+                          <InfoPair label="Indicador IE destinatário" value={storeInfo?.ind_ie_dest ?? "-"} />
+                          <InfoPair label="E-mail NF-e" value={storeInfo?.email_nf ?? "-"} />
+                          <InfoPair label="Telefone NF-e" value={storeInfo?.phone_nf ?? "-"} />
+                          <InfoPair label="CEP" value={storeInfo?.address_zip ?? "-"} />
+                          <InfoPair label="Endereço" value={[storeInfo?.address_street, storeInfo?.address_number, storeInfo?.address_complement].filter(Boolean).join(", ") || "-"} />
+                          <InfoPair label="Bairro" value={storeInfo?.address_neighborhood ?? "-"} />
+                          <InfoPair label="Cidade/UF" value={cityUf || "-"} />
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {/* observações e histórico */}
+                    <div className={card}>
+                      <div className="text-[23px] font-bold text-slate-900">Observações e histórico</div>
+                      <div className="mt-3 flex gap-8 border-b border-slate-200">
+                        {(["notes", "history"] as const).map((k) => (
+                          <button key={k} type="button" onClick={() => setDNotesTab(k)}
+                            className={["-mb-px border-b-[3px] px-5 pb-2.5 pt-1 text-[17px] transition", dNotesTab === k ? "border-cyan-600 font-semibold text-cyan-700" : "border-transparent text-slate-600 hover:text-slate-900"].join(" ")}>
+                            {k === "notes" ? "Observações" : "Histórico"}
+                          </button>
+                        ))}
+                      </div>
+                      {dNotesTab === "notes" ? (
+                        <textarea
+                          className="mt-4 min-h-[110px] w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-[15px] text-slate-900 outline-none focus:border-cyan-500"
+                          value={order.notes ?? ""}
+                          disabled={saving}
+                          onChange={(e) => updateOrder({ notes: e.target.value })}
+                          placeholder="Nenhuma observação adicionada. Escreva aqui…"
+                        />
+                      ) : (
+                        <div className="mt-4">
+                          {history.length === 0 ? (
+                            <div className="text-[15px] text-slate-500">Sem registros.</div>
+                          ) : (
+                            <ol className="space-y-3">
+                              {history.map((h) => (
+                                <li key={h.label} className="flex items-center gap-3 text-[15px]">
+                                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-cyan-600" />
+                                  <span className="flex-1 text-slate-800">{h.label}</span>
+                                  <span className="text-slate-500">{fmtDT(h.at)}</span>
+                                </li>
+                              ))}
+                            </ol>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* ===== coluna direita ===== */}
+                  <div className="space-y-6">
+                    {/* logística */}
+                    <div className={card}>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="text-[23px] font-bold text-slate-900">Logística</div>
+                        <span className={["whitespace-nowrap rounded-lg px-3 py-1 text-[14px] font-semibold", logPill].join(" ")}>{logisticLabel(order.logistic_status)}</span>
+                      </div>
+                      <div className="mt-3">
+                        <div className={row}>
+                          <span className="text-slate-600">Modalidade:</span>
+                          <select value={order.delivery_mode ?? "RETIRADA"} disabled={saving} onChange={(e) => updateOrder({ delivery_mode: e.target.value as any })} className={field}>
+                            {DELIVERY_OPTIONS.map((s) => <option key={s} value={s}>{s === "RETIRADA" ? "Retirada" : "Frete"}</option>)}
+                          </select>
+                        </div>
+                        <div className={row}>
+                          <span className="text-slate-600">Frete (R$):</span>
+                          <input type="number" value={String(Number(order.freight_fee ?? 0))} disabled={saving} onChange={(e) => updateOrder({ freight_fee: Number(e.target.value) })} className={field} />
+                        </div>
+                        <div className={row}>
+                          <span className="text-slate-600">Previsão:</span>
+                          <div>
+                            <input type="date" value={order.delivery_forecast ?? ""} disabled={saving} onChange={(e) => updateOrder({ delivery_forecast: e.target.value || null })} className={field} />
+                            {forecastOverdue ? <div className="mt-1 text-[12px] font-semibold text-red-600">Entrega atrasada</div> : null}
+                          </div>
+                        </div>
+                      </div>
+
+                      {ls === "ENTREGUE" || ls === "SAIU_PARA_ENTREGA" ? (
+                        <div className={["mt-4 rounded-xl border p-3 text-[14px]", ls === "ENTREGUE" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-sky-200 bg-sky-50 text-sky-700"].join(" ")}>
+                          {ls === "ENTREGUE" ? "Pedido entregue. O status não pode mais ser alterado." : "Pedido saiu para entrega. O status não pode mais ser alterado."}
+                        </div>
+                      ) : (
+                        <div className="mt-4 space-y-2">
+                          {ls === "RECEBIDO" ? (
+                            <button type="button" onClick={() => updateOrder({ logistic_status: "EM_SEPARACAO" })} disabled={saving}
+                              className="h-12 w-full rounded-xl bg-cyan-700 text-[17px] font-semibold text-white hover:bg-cyan-800 disabled:opacity-50">
+                              Iniciar separação
+                            </button>
+                          ) : null}
+                          {order.delivery_mode !== "RETIRADA" ? (
+                            <button type="button" onClick={() => setDispatchModalOpen(true)} disabled={saving}
+                              className={ls === "EM_SEPARACAO"
+                                ? "h-12 w-full rounded-xl bg-cyan-700 text-[17px] font-semibold text-white hover:bg-cyan-800 disabled:opacity-50"
+                                : "h-11 w-full rounded-xl border-2 border-cyan-600 bg-white text-[16px] font-semibold text-cyan-700 hover:bg-cyan-50 disabled:opacity-50"}>
+                              Saída para entrega
+                            </button>
+                          ) : null}
+                          {ls === "EM_SEPARACAO" ? (
+                            <button type="button" onClick={() => updateOrder({ logistic_status: "RECEBIDO" })} disabled={saving}
+                              className="w-full py-1 text-[14px] font-medium text-slate-500 hover:text-slate-800 hover:underline disabled:opacity-50">
+                              Voltar para Recebido
+                            </button>
+                          ) : null}
+                        </div>
+                      )}
+                      <div className="mt-3 text-center">
+                        <Link href={logisticsHref} className="text-[16px] font-semibold text-cyan-700 hover:underline">Ver logística</Link>
+                      </div>
+                      <div className="mt-2 text-center text-[12px] text-slate-400">Entregue é marcado automaticamente (código do cliente ou Lalamove).</div>
+                    </div>
+
+                    {/* pagamento */}
+                    <div className={card}>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="text-[23px] font-bold text-slate-900">Pagamento</div>
+                        <span className={["whitespace-nowrap rounded-lg px-3 py-1 text-[14px] font-semibold", payPill.c].join(" ")}>{order.is_paid ? "Pago" : payPill.t}</span>
+                      </div>
+                      <div className="mt-3">
+                        <div className={row}>
+                          <span className="text-slate-600">Forma:</span>
+                          <select value={order.payment_method ?? "PIX"} disabled={saving} onChange={(e) => updateOrder({ payment_method: e.target.value as any })} className={field}>
+                            {PAY_METHODS.map((m) => <option key={m} value={m}>{m === "PIX" ? "Pix" : m === "CARTAO" ? "Cartão" : "Boleto"}</option>)}
+                          </select>
+                        </div>
+                        <div className={row}>
+                          <span className="text-slate-600">Data:</span>
+                          <input type="date" value={isoToDateInput(order.paid_at)} disabled={saving}
+                            onChange={(e) => askPaymentPassword({ paid_at: e.target.value ? dateInputToISO(e.target.value) : null, is_paid: e.target.value ? true : false, payment_method: order.payment_method ?? "PIX" })}
+                            className={field} />
+                        </div>
+                        <div className={row}>
+                          <span className="text-slate-600">Vencimento:</span>
+                          <div>
+                            <input type="date" value={order.due_date ?? ""} disabled={saving} onChange={(e) => updateOrder({ due_date: e.target.value || null })} className={field} />
+                            {overdue && !order.is_paid ? <div className="mt-1 text-[12px] font-semibold text-red-600">Vencido</div> : null}
+                          </div>
+                        </div>
+                        <div className={row}>
+                          <span className="text-slate-600">Crédito utilizado:</span>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-slate-900">{fmtBRL(creditApplied)}</span>
+                            <button type="button" onClick={openCreditModal} disabled={saving || creditBalance <= 0}
+                              className="text-[14px] font-semibold text-cyan-700 hover:underline disabled:text-slate-400 disabled:no-underline">Abater</button>
+                          </div>
+                        </div>
+                        <div className={row}>
+                          <span className="text-slate-600">Saldo da loja:</span>
+                          <span className="text-slate-900">{fmtBRL(creditBalance)}</span>
+                        </div>
+                      </div>
+                      <button type="button" onClick={onTogglePaid} disabled={saving}
+                        className={["mt-4 h-11 w-full rounded-xl text-[16px] font-semibold disabled:opacity-50", order.is_paid ? "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50" : "border-2 border-cyan-600 bg-white text-cyan-700 hover:bg-cyan-50"].join(" ")}>
+                        {order.is_paid ? "Marcar como não pago" : "Marcar como pago"}
+                      </button>
+                    </div>
+
+                    {/* nota fiscal */}
+                    <div className={card}>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="text-[23px] font-bold text-slate-900">Nota fiscal</div>
+                        {focusDoc ? (
+                          <span className="whitespace-nowrap rounded-lg bg-slate-100 px-3 py-1 text-[14px] font-semibold text-slate-700">{focusDoc.status || "Sem status"}</span>
+                        ) : (
+                          <span className="whitespace-nowrap rounded-lg bg-slate-100 px-3 py-1 text-[14px] font-semibold text-slate-600">Não emitida</span>
+                        )}
+                      </div>
+                      {focusDoc ? (
+                        <div className="mt-3">
+                          <div className={row}><span className="text-slate-600">Número/Série:</span><span className="text-slate-900">{focusDoc.numero || "-"} / {focusDoc.serie || "-"}</span></div>
+                          <div className={row}><span className="text-slate-600">Atualizado:</span><span className="text-slate-900">{fmtDT(focusDoc.updated_at)}</span></div>
+                          {focusDoc.chave ? <div className="break-all border-b border-slate-100 py-2.5 text-[12px] text-slate-500">Chave: {focusDoc.chave}</div> : null}
+                          {focusDoc.error_message ? <div className="mt-2 whitespace-pre-wrap rounded-lg bg-red-50 p-2 text-[13px] text-red-700">{focusDoc.error_message}</div> : null}
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {focusDoc.url_danfe ? <a href={focusDoc.url_danfe} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-200 px-3 py-1.5 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">Abrir DANFE</a> : null}
+                            {focusDoc.url_xml ? <a href={focusDoc.url_xml} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-200 px-3 py-1.5 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">Abrir XML</a> : null}
+                            <button type="button" onClick={refreshFocusStatus} disabled={!focusDoc.reference || focusRefreshing}
+                              className="rounded-lg border border-slate-200 px-3 py-1.5 text-[14px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">
+                              {focusRefreshing ? "Consultando…" : "Consultar status"}
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
+                      <Link href={fiscalHref}
+                        className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-cyan-600 bg-white text-[17px] font-semibold text-cyan-700 hover:bg-cyan-50">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5" /><path d="M10 13h6M10 17h6" /></svg>
+                        Ir para emissão fiscal
+                      </Link>
                     </div>
                   </div>
                 </div>
-              </div>
-
-              <div className="mt-3 text-xs text-slate-500">
-                Esta página e a tela de logística devem usar o mesmo status operacional do pedido.
-              </div>
-            </div>
-          </div>
+              </>
+            );
+          })()}
         </div>
-
-        <div className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:rounded-[30px] sm:p-5 md:p-6 print-section">
-          <SectionTitle
-            title="Informações da loja"
-            subtitle="Dados do destinatário para conferência e emissão"
-          />
-
-          <div className="mt-6 grid gap-3 md:grid-cols-2">
-            <InfoPair label="Loja" value={storeInfo?.name ?? "-"} />
-            <InfoPair label="Razão social" value={storeInfo?.legal_name ?? "-"} />
-            <InfoPair label="CNPJ" value={fmtCNPJ(storeInfo?.cnpj)} />
-            <InfoPair label="IE" value={storeInfo?.ie ?? "-"} />
-            <InfoPair label="Indicador IE destinatário" value={storeInfo?.ind_ie_dest ?? "-"} />
-            <InfoPair label="E-mail NF-e" value={storeInfo?.email_nf ?? "-"} />
-            <InfoPair label="Telefone NF-e" value={storeInfo?.phone_nf ?? "-"} />
-            <InfoPair label="CEP" value={storeInfo?.address_zip ?? "-"} />
-            <InfoPair
-              label="Endereço"
-              value={
-                [storeInfo?.address_street, storeInfo?.address_number, storeInfo?.address_complement]
-                  .filter(Boolean)
-                  .join(", ") || "-"
-              }
-            />
-            <InfoPair
-              label="Cidade/UF"
-              value={[storeInfo?.city, storeInfo?.state].filter(Boolean).join("/") || "-"}
-            />
-          </div>
-        </div>
-
-        <div className="print-section">
-          <Card title="Observações">
-            <textarea
-              className="min-h-[110px] w-full rounded-[18px] border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 shadow-sm outline-none focus:border-blue-300 focus:ring-2 focus:ring-blue-100"
-              value={order.notes ?? ""}
-              disabled={saving}
-              onChange={(e) => updateOrder({ notes: e.target.value })}
-              placeholder="Observações do pedido..."
-            />
-            <div className="mt-3 text-xs text-slate-500">
-              Criado: {fmtDT(order.created_at)} · Enviado: {fmtDT(order.submitted_at)} · Aprovado:{" "}
-              {fmtDT(order.approved_at)}
-            </div>
-          </Card>
-        </div>
-
-        <div className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:rounded-[30px] sm:p-5 md:p-6 print-section">
-          <SectionTitle
-            title="Itens do pedido (atual)"
-            subtitle={
-              editMode
-                ? "Modo edição: ajuste quantidades e remova itens. Depois clique em Salvar alterações."
-                : `${items.length} item(ns)`
-            }
-            right={
-              <div className="no-print">
-                {lockedByLogistics ? (
-                  <Badge tone="red">ENTREGUE (itens bloqueados)</Badge>
-                ) : editMode ? (
-                  <Badge tone="blue">EDITANDO</Badge>
-                ) : null}
-              </div>
-            }
-          />
-
-          <div className="screen-table-wrap mt-6">
-            <Table
-              headers={["SKU", "Produto", "Unid.", "Preço", "Qtd", "Qtd/Caixa", "Total"]}
-              rows={itemsRows}
-            />
-          </div>
-        </div>
-
-        {originalItems && originalItems.length > 0 ? (
-          <div className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:rounded-[30px] sm:p-5 md:p-6 print-section">
-            <SectionTitle
-              title="Pedido original do cliente"
-              subtitle={order.edited_at ? `Snapshot salvo em ${fmtDT(order.edited_at)}` : "Snapshot salvo"}
-              right={
-                <div className="no-print">
-                  <Badge tone="neutral">ORIGINAL</Badge>
-                </div>
-              }
-            />
-            <div className="screen-table-wrap mt-6">
-              <Table
-                headers={["SKU", "Produto", "Unid.", "Preço", "Qtd", "Qtd/Caixa", "Total"]}
-                rows={originalRows}
-              />
-            </div>
-          </div>
-        ) : null}
       </div>
 
     </div>

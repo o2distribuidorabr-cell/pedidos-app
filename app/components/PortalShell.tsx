@@ -352,7 +352,7 @@ export default function PortalShell({
   const pageTitle = (isAdminMode ? pageTitleFor(pathname) : null) ?? title;
 
   // telas já redesenhadas para o computador: sem a moldura branca em volta do conteúdo
-  const bareDesktop = pathname === "/adm/financeiro";
+  const bareDesktop = pathname === "/adm/financeiro" || pathname === "/adm/pedidos" || ownMobileChrome;
 
   const bottomTabs: { label: string; href: string; icon: TabIconName }[] = isAdminMode
     ? [
@@ -469,9 +469,19 @@ export default function PortalShell({
 
               {/* computador (tela larga): caminho da página */}
               <div className="hidden min-w-0 items-center gap-2 text-[15px] lg:flex">
-                <span className="text-slate-500">{isAdminMode ? "Gestão" : "Portal"}</span>
-                <span className="text-slate-300">/</span>
-                <span className="truncate font-semibold text-slate-900">{pageTitle}</span>
+                {isAdminMode && ownMobileChrome ? (
+                  <>
+                    <Link href="/adm/pedidos" className="font-medium text-cyan-700 hover:underline">Pedidos</Link>
+                    <span className="text-slate-300">/</span>
+                    <span className="truncate font-semibold text-slate-900">Detalhes do pedido</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-slate-500">{isAdminMode ? "Gestão" : "Portal"}</span>
+                    <span className="text-slate-300">/</span>
+                    <span className="truncate font-semibold text-slate-900">{pageTitle}</span>
+                  </>
+                )}
               </div>
 
               <div className="hidden min-w-0 md:block lg:hidden">

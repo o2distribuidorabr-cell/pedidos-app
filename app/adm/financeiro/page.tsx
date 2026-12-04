@@ -758,6 +758,7 @@ export default function AdmFinanceiroPage() {
   // só visual (computador): tabela detalhada antiga, menu "⋯" da linha e aplicar após trocar de aba
   const [dDetailed, setDDetailed] = useState(false);
   const [dMenuId, setDMenuId] = useState<string | null>(null);
+  const [dMenuPos, setDMenuPos] = useState<{ top?: number; bottom?: number; right: number; maxH: number }>({ top: 0, right: 0, maxH: 400 });
   const [dApplyTick, setDApplyTick] = useState(0);
 
   async function updateDueDate(orderId: string, date: string) {
@@ -1483,14 +1484,14 @@ export default function AdmFinanceiroPage() {
                             <div className="flex items-center gap-3">
                               <button type="button" onClick={() => router.push(`/adm/pedidos/${r.id}`)} className="whitespace-nowrap font-semibold text-cyan-700 hover:underline">Ver detalhes</button>
                               <div className="relative">
-                                <button type="button" onClick={() => setDMenuId((v) => (v === r.id ? null : r.id))} title="Mais ações"
+                                <button type="button" onClick={(e) => { const rc = e.currentTarget.getBoundingClientRect(); const below = window.innerHeight - rc.bottom - 12; const above = rc.top - 12; setDMenuPos(below >= 320 || below >= above ? { top: rc.bottom + 4, right: window.innerWidth - rc.right, maxH: Math.max(160, below) } : { bottom: window.innerHeight - rc.top + 4, right: window.innerWidth - rc.right, maxH: Math.max(160, above) }); setDMenuId((v) => (v === r.id ? null : r.id)); }} title="Mais ações"
                                   className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100">
                                   <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
                                 </button>
                                 {dMenuId === r.id ? (
                                   <>
-                                    <div className="fixed inset-0 z-40" onClick={() => setDMenuId(null)} />
-                                    <div className="absolute right-0 z-50 mt-1 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
+                                    <div className="fixed inset-0 z-40" onClick={() => setDMenuId(null)} onWheel={() => setDMenuId(null)} />
+                                    <div className="fixed z-50 w-56 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl" style={{ top: dMenuPos.top, bottom: dMenuPos.bottom, right: dMenuPos.right, maxHeight: dMenuPos.maxH }}>
                                       <button type="button" onClick={() => { setDMenuId(null); setEditingDueDateId(r.id); }} className="block w-full px-4 py-2.5 text-left text-[15px] text-slate-800 hover:bg-slate-50">Alterar vencimento</button>
                                       <button type="button" onClick={() => { setDMenuId(null); setEditingPaymentId(r.id); }} className="block w-full px-4 py-2.5 text-left text-[15px] text-slate-800 hover:bg-slate-50">Alterar forma de pagamento</button>
                                       <button type="button" onClick={() => { setDMenuId(null); router.push(`/adm/pedidos/${r.id}`); }} className="block w-full px-4 py-2.5 text-left text-[15px] text-slate-800 hover:bg-slate-50">Abrir pedido</button>
