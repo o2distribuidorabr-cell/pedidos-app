@@ -360,6 +360,40 @@ function ReadOnlyField({
   );
 }
 
+/* ---------- computador: peças do formulário em etapas ---------- */
+function DField({ label, req, children }: { label: string; req?: boolean; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-[15px] font-semibold text-slate-900">
+        {label} {req ? <span className="text-red-500">*</span> : null}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+function DCollapse({ open, onToggle, title, sub, children }: { open: boolean; onToggle: () => void; title: string; sub: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-xl border border-slate-200">
+      <button type="button" onClick={onToggle} className="flex w-full items-center gap-4 px-4 py-3 text-left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={["h-5 w-5 shrink-0 text-slate-700 transition", open ? "rotate-180" : ""].join(" ")}><path d="M6 9l6 6 6-6" /></svg>
+        <span>
+          <span className="block text-[16px] font-bold text-slate-900">{title}</span>
+          <span className="block text-[14px] text-slate-500">{sub}</span>
+        </span>
+      </button>
+      {open ? <div className="border-t border-slate-100 p-4">{children}</div> : null}
+    </div>
+  );
+}
+
+const D_STEPS = [
+  { title: "Identificação", sub: "Nome e dados da empresa", icon: <><path d="M4 9l1.5-5h13L20 9" /><path d="M4 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 2 3s2-1.3 2-3c0 1.7 1.3 3 3 3s3-1.3 3-3" /><path d="M5 12v8h14v-8" /></> },
+  { title: "Endereço e fiscal", sub: "Localização, IE e contato NF-e", icon: <><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></> },
+  { title: "Cobrança e pagamentos", sub: "Contatos, prazos e formas aceitas", icon: <><rect x="3" y="6" width="18" height="13" rx="2.5" /><path d="M3 10h18M7 15h4" /></> },
+  { title: "Revisão", sub: "Confira antes de cadastrar", icon: <><rect x="6" y="4" width="12" height="17" rx="2" /><path d="M9 4V3h6v1" /><path d="M9 13l2 2 4-4" /></> },
+];
+
 export default function AdmLojasPage() {
   const router = useRouter();
 
@@ -420,6 +454,30 @@ export default function AdmLojasPage() {
   const [creditAmount, setCreditAmount] = useState<string>("");
   const [creditNote, setCreditNote] = useState<string>("");
   const [creditMode, setCreditMode] = useState<"ADD" | "REMOVE">("ADD");
+
+  // computador: estados só de tela
+  const [dView, setDView] = useState<"list" | "form">("list");
+  const [dStep, setDStep] = useState(1);
+  const [dNotice, setDNotice] = useState("");
+  const [dStatus, setDStatus] = useState<"" | "active" | "inactive">("");
+  const [dCity, setDCity] = useState("");
+  const [dUf, setDUf] = useState("");
+  const [dPage, setDPage] = useState(1);
+  const [dMenuId, setDMenuId] = useState<string | null>(null);
+  const [dMenuPos, setDMenuPos] = useState<{ top?: number; bottom?: number; right: number }>({ right: 0 });
+  const [dOpenCnpj, setDOpenCnpj] = useState(false);
+  const [dOpenInt, setDOpenInt] = useState(false);
+  const [dPendingSave, setDPendingSave] = useState(false);
+  // depois de salvar no computador: se deu certo (formulário limpo, sem aviso), volta para a lista
+  useEffect(() => {
+    if (!dPendingSave || working) return;
+    setDPendingSave(false);
+    if (!msg && !editingId && !name) {
+      setDView("list");
+      setDNotice("Loja salva com sucesso.");
+      window.scrollTo(0, 0);
+    }
+  }, [dPendingSave, working, msg, editingId, name]);
 
   async function requireAuth() {
     const { data } = await supabase.auth.getUser();
@@ -1016,8 +1074,60 @@ export default function AdmLojasPage() {
     XLSX.writeFile(wb, "franqueados.xlsx");
   }
 
+  // ---------- computador ----------
+  const D_PAGE_SIZE = 10;
+  const dStoreIconPath = <><path d="M4 9l1.5-5h13L20 9" /><path d="M4 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 2 3s2-1.3 2-3c0 1.7 1.3 3 3 3s3-1.3 3-3" /><path d="M5 12v8h14v-8" /><path d="M10 20v-5h4v5" /></>;
+  const dSelectCls = "h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-[16px] text-slate-800 outline-none focus:border-cyan-500";
+  const dInputCls = "h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-[16px] text-slate-900 outline-none placeholder:text-slate-400 focus:border-cyan-500";
+  const dCardCls = "rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_4px_18px_rgba(15,23,42,0.05)]";
+  const dCities = Array.from(new Set(stores.map((s) => (s.city ?? "").trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const dUfs = Array.from(new Set(stores.map((s) => (s.state ?? "").trim().toUpperCase()).filter(Boolean))).sort();
+  const dList = filtered.filter((s) => {
+    const on = s.active ?? true;
+    if (dStatus === "active" && !on) return false;
+    if (dStatus === "inactive" && on) return false;
+    if (dCity && (s.city ?? "").trim() !== dCity) return false;
+    if (dUf && (s.state ?? "").trim().toUpperCase() !== dUf) return false;
+    return true;
+  });
+  const dPages = Math.max(1, Math.ceil(dList.length / D_PAGE_SIZE));
+  const dPageSafe = Math.min(dPage, dPages);
+  const dPageRows = dList.slice((dPageSafe - 1) * D_PAGE_SIZE, dPageSafe * D_PAGE_SIZE);
+
+  function dNew() {
+    resetForm();
+    setMsg("");
+    setDNotice("");
+    setDStep(1);
+    setDOpenCnpj(false);
+    setDOpenInt(false);
+    setDView("form");
+    window.scrollTo(0, 0);
+  }
+  function dEdit(s: StoreRow) {
+    setDNotice("");
+    startEdit(s);
+    setDStep(1);
+    setDOpenCnpj(false);
+    setDOpenInt(!!(s.asaas_customer_id || s.ecletica_cod_loja));
+    setDView("form");
+    window.scrollTo(0, 0);
+  }
+  function dBack() {
+    resetForm();
+    setMsg("");
+    setDView("list");
+  }
+  function dSave() {
+    setDNotice("");
+    setDPendingSave(true);
+    saveStore();
+  }
+
   return (
-    <div className="space-y-6">
+    <>
+    {/* ===================== CELULAR (layout atual) ===================== */}
+    <div className="space-y-6 md:hidden">
       <PageHeader
         title="Lojas"
         subtitle="Cadastre, consulte CNPJ, edite e administre os dados comerciais, fiscais e financeiros das unidades."
@@ -1533,6 +1643,469 @@ export default function AdmLojasPage() {
         </div>
       </div>
 
+    </div>
+
+    {/* ===================== COMPUTADOR (layout novo) ===================== */}
+    <div className="hidden md:block">
+      {dView === "list" ? (
+        <>
+          {/* título + ações */}
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h1 className="text-[34px] font-extrabold leading-tight tracking-[-0.03em] text-slate-900">Lojas</h1>
+              <div className="text-[16px] text-slate-500">Gerencie cadastros, pagamentos e créditos por unidade.</div>
+            </div>
+            <div className="flex shrink-0 items-center gap-3">
+              <button type="button" onClick={loadStores} disabled={working || loading} title="Atualizar"
+                className="grid h-12 w-12 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={["h-5 w-5", loading ? "animate-spin" : ""].join(" ")}><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
+              </button>
+              <button type="button" onClick={exportXLS}
+                className="flex h-12 items-center gap-2 rounded-xl border-2 border-cyan-600 bg-white px-5 text-[16px] font-semibold text-cyan-700 hover:bg-cyan-50">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M12 4v11" /><path d="M7 10l5 5 5-5" /><path d="M4 20h16" /></svg>
+                Exportar
+              </button>
+              <button type="button" onClick={dNew}
+                className="flex h-12 items-center gap-2 rounded-xl bg-cyan-600 px-5 text-[16px] font-semibold text-white shadow-[0_8px_20px_rgba(8,145,178,0.25)] hover:bg-cyan-700">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="h-5 w-5"><path d="M12 5v14M5 12h14" /></svg>
+                Nova loja
+              </button>
+            </div>
+          </div>
+
+          {dNotice ? <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[15px] text-emerald-800">{dNotice}</div> : null}
+          {msg ? <div className="mt-4 whitespace-pre-wrap rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[15px] text-red-700">{msg}</div> : null}
+
+          {/* indicadores */}
+          <div className="mt-6 grid grid-cols-3 gap-4">
+            {[
+              { label: "Total de lojas", value: summary.total, sub: `Crédito total: ${money(summary.totalCredit)}`, box: "bg-cyan-50 text-cyan-700", icon: dStoreIconPath },
+              { label: "Ativas", value: summary.active, sub: "", box: "bg-emerald-50 text-emerald-600", icon: <><circle cx="12" cy="12" r="9" /><path d="M8 12l3 3 5-6" /></> },
+              { label: "Inativas", value: summary.inactive, sub: "", box: "bg-slate-100 text-slate-600", icon: <><circle cx="12" cy="12" r="9" /><path d="M10 9v6M14 9v6" /></> },
+            ].map((k) => (
+              <div key={k.label} className="flex items-center gap-4 rounded-2xl border border-slate-100 bg-white px-5 py-5 shadow-[0_4px_18px_rgba(15,23,42,0.06)]">
+                <div className={["grid h-14 w-14 shrink-0 place-items-center rounded-2xl", k.box].join(" ")}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7">{k.icon}</svg>
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[15px] font-medium text-slate-700">{k.label}</div>
+                  <div className="text-[30px] font-extrabold leading-tight text-slate-900">{loading ? "…" : k.value}</div>
+                  {k.sub ? <div className="truncate text-[13px] text-slate-500">{k.sub}</div> : null}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* filtros + tabela */}
+          <div className="mt-6 rounded-2xl border border-slate-100 bg-white p-5 shadow-[0_4px_18px_rgba(15,23,42,0.06)]">
+            <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.1fr)_120px] gap-3">
+              <label className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 text-slate-500 focus-within:border-cyan-500">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5 shrink-0"><circle cx="11" cy="11" r="7" /><path d="M20.5 20.5l-4.5-4.5" /></svg>
+                <input value={q} onChange={(e) => { setQ(e.target.value); setDPage(1); }} placeholder="Buscar por loja, razão social ou CNPJ"
+                  className="min-w-0 flex-1 bg-transparent text-[16px] text-slate-900 outline-none placeholder:text-slate-400" />
+              </label>
+              <select value={dStatus} onChange={(e) => { setDStatus(e.target.value as typeof dStatus); setDPage(1); }} className={dSelectCls}>
+                <option value="">Todos os status</option>
+                <option value="active">Ativas</option>
+                <option value="inactive">Inativas</option>
+              </select>
+              <select value={dCity} onChange={(e) => { setDCity(e.target.value); setDPage(1); }} className={dSelectCls}>
+                <option value="">Todas as cidades</option>
+                {dCities.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <select value={dUf} onChange={(e) => { setDUf(e.target.value); setDPage(1); }} className={dSelectCls}>
+                <option value="">UF</option>
+                {dUfs.map((u) => <option key={u} value={u}>{u}</option>)}
+              </select>
+            </div>
+
+            <div className="mt-4">
+              {loading ? (
+                <div className="py-12 text-center text-slate-500">Carregando lojas…</div>
+              ) : dList.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-200 py-12 text-center text-slate-500">Nenhuma loja encontrada.</div>
+              ) : (
+                <>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[820px] border-collapse text-[15px]">
+                      <thead>
+                        <tr className="bg-slate-100 text-left text-[14px] font-semibold text-slate-700">
+                          <th className="rounded-l-xl px-3 py-3">Loja</th>
+                          <th className="px-3 py-3">Cidade / UF</th>
+                          <th className="px-3 py-3">Status</th>
+                          <th className="px-3 py-3">Frete padrão</th>
+                          <th className="px-3 py-3">Crédito disponível</th>
+                          <th className="rounded-r-xl px-3 py-3">Ações</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {dPageRows.map((s) => {
+                          const bal = balancesByStore[s.id] ?? 0;
+                          const isActive = s.active ?? true;
+                          return (
+                            <tr key={s.id} className="border-b border-slate-100 hover:bg-slate-50/70">
+                              <td className="px-3 py-3">
+                                <button type="button" onClick={() => dEdit(s)} className="group flex items-center gap-3 text-left">
+                                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-50 text-cyan-700">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">{dStoreIconPath}</svg>
+                                  </span>
+                                  <span className="min-w-0">
+                                    <span className="block font-bold text-slate-900 group-hover:text-cyan-700">{s.name}</span>
+                                    {s.legal_name ? <span className="block text-[13px] text-slate-500">{s.legal_name}</span> : null}
+                                  </span>
+                                </button>
+                              </td>
+                              <td className="px-3 py-3 text-slate-700">{s.city || s.state ? `${s.city ?? "-"} / ${s.state ?? "-"}` : "—"}</td>
+                              <td className="px-3 py-3">
+                                <span className={["whitespace-nowrap rounded-full px-3 py-1 text-[14px] font-semibold", isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"].join(" ")}>{isActive ? "Ativa" : "Inativa"}</span>
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-3 text-slate-800">{s.freight_fee != null ? money(Number(s.freight_fee)) : "—"}</td>
+                              <td className={["whitespace-nowrap px-3 py-3", bal > 0 ? "font-semibold text-slate-900" : "text-slate-700"].join(" ")}>{money(bal)}</td>
+                              <td className="px-3 py-3">
+                                <div className="flex items-center gap-3">
+                                  <button type="button" onClick={() => dEdit(s)} disabled={working} className="font-semibold text-cyan-700 hover:underline disabled:opacity-40">Editar</button>
+                                  <span className="h-5 w-px bg-slate-200" />
+                                  <button type="button" onClick={() => openCredit(s)} disabled={working} className="font-semibold text-cyan-700 hover:underline disabled:opacity-40">Crédito</button>
+                                  <div className="relative">
+                                    <button type="button" title="Mais ações"
+                                      onClick={(e) => { const rc = e.currentTarget.getBoundingClientRect(); const below = window.innerHeight - rc.bottom - 12; setDMenuPos(below >= 160 ? { top: rc.bottom + 4, right: window.innerWidth - rc.right } : { bottom: window.innerHeight - rc.top + 4, right: window.innerWidth - rc.right }); setDMenuId((v) => (v === s.id ? null : s.id)); }}
+                                      className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100">
+                                      <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+                                    </button>
+                                    {dMenuId === s.id ? (
+                                      <>
+                                        <div className="fixed inset-0 z-40" onClick={() => setDMenuId(null)} onWheel={() => setDMenuId(null)} />
+                                        <div className="fixed z-50 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl" style={{ top: dMenuPos.top, bottom: dMenuPos.bottom, right: dMenuPos.right }}>
+                                          <button type="button" onClick={() => { setDMenuId(null); dEdit(s); }} className="block w-full px-4 py-2.5 text-left text-[15px] text-slate-800 hover:bg-slate-50">Ver / editar cadastro</button>
+                                          <button type="button" onClick={() => { setDMenuId(null); openCredit(s); }} className="block w-full px-4 py-2.5 text-left text-[15px] text-slate-800 hover:bg-slate-50">Lançar crédito</button>
+                                          <button type="button" disabled={working} onClick={() => { setDMenuId(null); toggleActive(s); }}
+                                            className={["block w-full px-4 py-2.5 text-left text-[15px] hover:bg-slate-50 disabled:opacity-40", isActive ? "text-amber-700" : "text-emerald-700"].join(" ")}>
+                                            {isActive ? "Desativar loja" : "Ativar loja"}
+                                          </button>
+                                        </div>
+                                      </>
+                                    ) : null}
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* paginação */}
+                  <div className="mt-4 flex items-center justify-between gap-3">
+                    <div className="text-[15px] text-slate-600">
+                      Exibindo {Math.min((dPageSafe - 1) * D_PAGE_SIZE + 1, dList.length)}–{Math.min(dPageSafe * D_PAGE_SIZE, dList.length)} de {dList.length} {dList.length === 1 ? "loja" : "lojas"}
+                    </div>
+                    {dPages > 1 ? (
+                      <div className="flex items-center gap-2">
+                        <button type="button" onClick={() => setDPage(Math.max(1, dPageSafe - 1))} disabled={dPageSafe === 1}
+                          className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40">‹</button>
+                        {Array.from({ length: dPages }, (_, i) => i + 1)
+                          .filter((n) => n === 1 || n === dPages || Math.abs(n - dPageSafe) <= 1)
+                          .map((n, i, arr) => (
+                            <span key={n} className="flex items-center gap-2">
+                              {i > 0 && n - arr[i - 1] > 1 ? <span className="text-slate-400">…</span> : null}
+                              <button type="button" onClick={() => setDPage(n)}
+                                className={["grid h-10 min-w-10 place-items-center rounded-xl border px-2 text-[15px] font-semibold", n === dPageSafe ? "border-cyan-600 bg-cyan-600 text-white" : "border-slate-200 text-slate-700 hover:bg-slate-50"].join(" ")}>{n}</button>
+                            </span>
+                          ))}
+                        <button type="button" onClick={() => setDPage(Math.min(dPages, dPageSafe + 1))} disabled={dPageSafe >= dPages}
+                          className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40">›</button>
+                      </div>
+                    ) : null}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-3 text-[13px] text-slate-500">Clique na loja para consultar o cadastro completo.</div>
+        </>
+      ) : (
+        <>
+          {/* ===== cadastro / edição em etapas ===== */}
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h1 className="text-[34px] font-extrabold leading-tight tracking-[-0.03em] text-slate-900">{editingId ? "Editar loja" : "Cadastrar nova loja"}</h1>
+              <div className="text-[16px] text-slate-500">{editingId ? `${name || "Loja"} · ajuste os dados por etapa.` : "Organize os dados da unidade em poucas etapas."}</div>
+            </div>
+            <button type="button" onClick={dBack} className="mt-2 flex items-center gap-2 text-[16px] font-semibold text-cyan-700 hover:underline">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M19 12H5" /><path d="M11 6l-6 6 6 6" /></svg>
+              Voltar para lojas
+            </button>
+          </div>
+
+          {/* etapas */}
+          <div className="mt-6 flex items-center gap-3">
+            {D_STEPS.map((st, i) => {
+              const n = i + 1;
+              const on = dStep === n;
+              return (
+                <div key={st.title} className="flex min-w-0 flex-1 items-center gap-3 last:flex-none">
+                  <button type="button" onClick={() => setDStep(n)}
+                    className={["flex shrink-0 items-center gap-3 rounded-full py-1.5 pl-1.5 pr-5 text-[16px] transition", on ? "bg-cyan-50 font-semibold text-cyan-800" : "text-slate-700 hover:bg-slate-50"].join(" ")}>
+                    <span className={["grid h-9 w-9 place-items-center rounded-full text-[15px] font-bold", on ? "bg-cyan-700 text-white" : dStep > n ? "bg-cyan-100 text-cyan-800" : "border border-slate-300 bg-white text-slate-600"].join(" ")}>{dStep > n ? "✓" : n}</span>
+                    {st.title}
+                  </button>
+                  {n < D_STEPS.length ? <span className="h-px min-w-6 flex-1 bg-slate-200" /> : null}
+                </div>
+              );
+            })}
+          </div>
+
+          {msg ? <div className="mt-5 whitespace-pre-wrap rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[15px] text-amber-800">{msg}</div> : null}
+
+          <div className="mt-6 grid grid-cols-[minmax(0,1fr)_320px] items-start gap-6 pb-28">
+            <div className="min-w-0 space-y-6">
+              {dStep === 1 ? (
+                <>
+                  <div className={dCardCls}>
+                    <div className="text-[23px] font-bold text-slate-900">Consulta por CNPJ</div>
+                    <div className="text-[16px] text-slate-500">Preencha os dados automaticamente e revise antes de continuar.</div>
+                    <div className="mt-4 text-[15px] font-semibold text-slate-900">CNPJ <span className="text-red-500">*</span></div>
+                    <div className="mt-1.5 flex gap-3">
+                      <input value={cnpj} onChange={(e) => setCnpj(e.target.value)} placeholder="00.000.000/0000-00" className={[dInputCls, "flex-1"].join(" ")} />
+                      <button type="button" onClick={fillFromCNPJ} disabled={fillingCnpj || working}
+                        className="h-12 w-[220px] shrink-0 rounded-xl bg-cyan-700 text-[17px] font-semibold text-white hover:bg-cyan-800 disabled:opacity-50">
+                        {fillingCnpj ? "Consultando…" : "Consultar CNPJ"}
+                      </button>
+                    </div>
+                    <button type="button" onClick={() => document.getElementById("d-store-name")?.focus()} className="mt-3 text-[15px] font-medium text-cyan-700 underline">Preencher manualmente</button>
+                  </div>
+
+                  <div className={dCardCls}>
+                    <div className="text-[23px] font-bold text-slate-900">Identificação da loja</div>
+                    <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4">
+                      <DField label="Nome da loja" req><input id="d-store-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: American Burger · Nova Lima" className={dInputCls} /></DField>
+                      <DField label="Razão social" req><input value={legalName} onChange={(e) => setLegalName(e.target.value)} placeholder="Razão social da empresa" className={dInputCls} /></DField>
+                      <DField label="Status da loja">
+                        <select value={active ? "true" : "false"} onChange={(e) => setActive(e.target.value === "true")} className={dInputCls}>
+                          <option value="true">Ativa</option>
+                          <option value="false">Inativa</option>
+                        </select>
+                      </DField>
+                      <DField label="Nome fantasia (consulta)"><div className={[dInputCls, "flex items-center bg-slate-50 text-slate-600"].join(" ")}>{tradeName || "—"}</div></DField>
+                    </div>
+
+                    <div className="mt-5 space-y-3">
+                      <DCollapse open={dOpenCnpj} onToggle={() => setDOpenCnpj((v) => !v)} title="Dados complementares do CNPJ" sub="Situação cadastral, CNAEs e enquadramento">
+                        <div className="grid grid-cols-2 gap-3">
+                          <ReadOnlyField label="Situação cadastral" value={companyStatus || "-"} />
+                          <ReadOnlyField label="Abertura" value={companyFounded || "-"} />
+                          <ReadOnlyField label="Porte" value={companySize || "-"} />
+                          <ReadOnlyField label="Natureza jurídica" value={companyNature || "-"} />
+                          <ReadOnlyField label="Capital social" value={companyEquity || "-"} />
+                          <ReadOnlyField label="Simples / enquadramento" value={simplesText || "-"} />
+                          <div className="col-span-2"><ReadOnlyField label="CNAE principal" value={mainCnae || "-"} /></div>
+                          <div className="col-span-2"><ReadOnlyField label="CNAEs secundários" value={secondaryCnaes || "-"} /></div>
+                          <div className="col-span-2"><ReadOnlyField label="Inscrições estaduais encontradas" value={registrationsText || "-"} /></div>
+                        </div>
+                      </DCollapse>
+                      <DCollapse open={dOpenInt} onToggle={() => setDOpenInt((v) => !v)} title="Integrações" sub="Asaas e código da loja no sistema Eclética">
+                        <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+                          <DField label="Asaas customer id"><input value={asaasCustomerId} onChange={(e) => setAsaasCustomerId(e.target.value)} placeholder="Preenchido pelo sistema quando existir" className={dInputCls} /></DField>
+                          <DField label="Código Eclética (cod_loja)"><input value={ecleticaCodLoja} onChange={(e) => setEcleticaCodLoja(e.target.value)} placeholder="Ex.: 3" className={dInputCls} /></DField>
+                        </div>
+                      </DCollapse>
+                    </div>
+                  </div>
+                </>
+              ) : null}
+
+              {dStep === 2 ? (
+                <>
+                  <div className={dCardCls}>
+                    <div className="text-[23px] font-bold text-slate-900">Endereço</div>
+                    <div className="text-[16px] text-slate-500">Endereço fiscal e de entrega da loja.</div>
+                    <div className="mt-4 grid grid-cols-6 gap-x-6 gap-y-4">
+                      <div className="col-span-2"><DField label="CEP" req><input value={zip} onChange={(e) => setZip(e.target.value)} placeholder="00000-000" className={dInputCls} /></DField></div>
+                      <div className="col-span-4"><DField label="Logradouro" req><input value={street} onChange={(e) => setStreet(e.target.value)} placeholder="Rua / Avenida" className={dInputCls} /></DField></div>
+                      <div className="col-span-2"><DField label="Número" req><input value={numberAddr} onChange={(e) => setNumberAddr(e.target.value)} placeholder="123" className={dInputCls} /></DField></div>
+                      <div className="col-span-4"><DField label="Complemento"><input value={complement} onChange={(e) => setComplement(e.target.value)} placeholder="Opcional" className={dInputCls} /></DField></div>
+                      <div className="col-span-2"><DField label="Bairro" req><input value={neighborhood} onChange={(e) => setNeighborhood(e.target.value)} placeholder="Centro" className={dInputCls} /></DField></div>
+                      <div className="col-span-3"><DField label="Cidade" req><input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Belo Horizonte" className={dInputCls} /></DField></div>
+                      <div className="col-span-1"><DField label="UF" req><input value={stateUf} onChange={(e) => setStateUf(e.target.value.toUpperCase())} maxLength={2} placeholder="MG" className={dInputCls} /></DField></div>
+                    </div>
+                  </div>
+                  <div className={dCardCls}>
+                    <div className="text-[23px] font-bold text-slate-900">Dados fiscais</div>
+                    <div className="text-[16px] text-slate-500">Usados na emissão da nota fiscal.</div>
+                    <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4">
+                      <DField label="CNPJ" req><input value={cnpj} onChange={(e) => setCnpj(e.target.value)} placeholder="Somente números" className={dInputCls} /></DField>
+                      <DField label="Inscrição estadual"><input value={ie} onChange={(e) => setIe(e.target.value)} placeholder="IE ou ISENTO" className={dInputCls} /></DField>
+                      <DField label="E-mail NF-e"><input value={emailNf} onChange={(e) => setEmailNf(e.target.value)} inputMode="email" placeholder="financeiro@loja.com" className={dInputCls} /></DField>
+                      <DField label="Telefone NF-e"><input value={phoneNf} onChange={(e) => setPhoneNf(e.target.value)} placeholder="(xx) xxxxx-xxxx" className={dInputCls} /></DField>
+                    </div>
+                  </div>
+                </>
+              ) : null}
+
+              {dStep === 3 ? (
+                <>
+                  <div className={dCardCls}>
+                    <div className="text-[23px] font-bold text-slate-900">Cobrança</div>
+                    <div className="text-[16px] text-slate-500">Contatos do financeiro, frete e prazos.</div>
+                    <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4">
+                      <DField label="E-mail de cobrança"><input value={billingEmail} onChange={(e) => setBillingEmail(e.target.value)} inputMode="email" placeholder="financeiro@loja.com" className={dInputCls} /></DField>
+                      <DField label="Telefone de cobrança"><input value={billingPhone} onChange={(e) => setBillingPhone(e.target.value)} placeholder="(xx) xxxxx-xxxx" className={dInputCls} /></DField>
+                      <DField label="Frete padrão (R$)"><input value={freightFee} onChange={(e) => setFreightFee(e.target.value)} placeholder="Ex.: 65,00" className={dInputCls} /></DField>
+                      <DField label="Prazo de pagamento padrão (dias)"><input type="number" value={defaultPaymentDays} onChange={(e) => setDefaultPaymentDays(e.target.value)} placeholder="Ex.: 7" className={dInputCls} /></DField>
+                      <DField label="Forma de pagamento padrão (legado)">
+                        <select value={defaultPaymentMethod} onChange={(e) => setDefaultPaymentMethod(e.target.value as any)} className={dInputCls}>
+                          <option value="">Nenhuma</option>
+                          <option value="PIX">Pix</option>
+                          <option value="CARTAO">Cartão</option>
+                          <option value="BOLETO">Boleto</option>
+                        </select>
+                      </DField>
+                    </div>
+                  </div>
+                  <div className={dCardCls}>
+                    <div className="text-[23px] font-bold text-slate-900">Formas de pagamento aceitas</div>
+                    <div className="text-[16px] text-slate-500">O que a loja pode usar ao fechar um pedido. O acréscimo é aplicado sobre o total.</div>
+                    <div className="mt-4 grid grid-cols-2 gap-3">
+                      {STORE_PM_OPTIONS.map((opt) => {
+                        const checked = storePaymentMethods.has(opt.value);
+                        return (
+                          <label key={opt.value}
+                            className={["flex cursor-pointer select-none items-center gap-3 rounded-xl border px-4 py-3.5 transition", checked ? "border-cyan-300 bg-cyan-50" : "border-slate-200 bg-white hover:bg-slate-50"].join(" ")}>
+                            <input type="checkbox" checked={checked}
+                              onChange={(e) => {
+                                setStorePaymentMethods((prev) => {
+                                  const next = new Set(prev);
+                                  if (e.target.checked) next.add(opt.value);
+                                  else next.delete(opt.value);
+                                  return next;
+                                });
+                              }}
+                              className="h-5 w-5 shrink-0 rounded border-slate-300 accent-cyan-600" />
+                            <span className={["flex-1 text-[16px] font-semibold", checked ? "text-cyan-800" : "text-slate-900"].join(" ")}>{opt.label}</span>
+                            {opt.feePercent > 0 ? <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[13px] font-semibold text-amber-700">+{opt.feePercent}%</span> : null}
+                          </label>
+                        );
+                      })}
+                    </div>
+                    {storePaymentMethods.has("CREDIT_CARD_ONLINE") ? (
+                      <div className="mt-4 grid grid-cols-2 items-end gap-x-6 gap-y-3">
+                        <DField label="Provedor do cartão de crédito online">
+                          <select value={creditCardProvider} onChange={(e) => setCreditCardProvider(e.target.value as "ASAAS" | "MERCADOPAGO")} className={dInputCls}>
+                            <option value="ASAAS">Asaas</option>
+                            <option value="MERCADOPAGO">Mercado Pago</option>
+                          </select>
+                        </DField>
+                        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
+                          Cartão online: <b>+4,25%</b> sobre o total, mostrado ao franqueado na confirmação do pedido.
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                </>
+              ) : null}
+
+              {dStep === 4 ? (
+                <div className={dCardCls}>
+                  <div className="text-[23px] font-bold text-slate-900">Revisão</div>
+                  <div className="text-[16px] text-slate-500">Confira os dados antes de {editingId ? "salvar" : "cadastrar"}.</div>
+                  <div className="mt-4 space-y-4">
+                    {[
+                      { step: 1, title: "Identificação", rows: [["Nome da loja", name], ["Razão social", legalName], ["CNPJ", formatCNPJ(cnpj)], ["Status", active ? "Ativa" : "Inativa"], ["Código Eclética", ecleticaCodLoja], ["Asaas customer id", asaasCustomerId]] },
+                      { step: 2, title: "Endereço e fiscal", rows: [["Endereço", [street, numberAddr, complement].filter(Boolean).join(", ")], ["Bairro", neighborhood], ["Cidade / UF", [city, stateUf].filter(Boolean).join(" / ")], ["CEP", formatCEP(zip)], ["Inscrição estadual", ie], ["E-mail NF-e", emailNf], ["Telefone NF-e", phoneNf]] },
+                      { step: 3, title: "Cobrança e pagamentos", rows: [["E-mail de cobrança", billingEmail], ["Telefone de cobrança", billingPhone], ["Frete padrão", freightFee ? `R$ ${freightFee}` : ""], ["Prazo padrão", defaultPaymentDays ? `${defaultPaymentDays} dias` : ""], ["Formas aceitas", STORE_PM_OPTIONS.filter((o) => storePaymentMethods.has(o.value)).map((o) => o.label).join(" · ")], ...(storePaymentMethods.has("CREDIT_CARD_ONLINE") ? [["Provedor do cartão", creditCardProvider === "MERCADOPAGO" ? "Mercado Pago" : "Asaas"]] : [])] },
+                    ].map((sec) => (
+                      <div key={sec.title} className="rounded-xl border border-slate-200">
+                        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                          <div className="text-[17px] font-bold text-slate-900">{sec.title}</div>
+                          <button type="button" onClick={() => setDStep(sec.step)} className="text-[15px] font-semibold text-cyan-700 hover:underline">Editar</button>
+                        </div>
+                        <div className="grid grid-cols-2 gap-x-6 gap-y-2 px-4 py-3 text-[15px]">
+                          {sec.rows.map(([k, v]) => (
+                            <div key={k} className="flex gap-2">
+                              <span className="w-40 shrink-0 text-slate-500">{k}</span>
+                              <span className={["min-w-0 break-words", v && v !== "-" ? "text-slate-900" : "text-slate-400"].join(" ")}>{v && v !== "-" ? v : "—"}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                    {editingId ? <div className="text-[12px] text-slate-400">ID da loja: <span className="font-mono">{editingId}</span></div> : null}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            {/* lateral */}
+            <div className="space-y-6">
+              <div className={dCardCls}>
+                <div className="text-[21px] font-bold text-slate-900">Etapas do cadastro</div>
+                <div className="mt-3 space-y-1">
+                  {D_STEPS.map((st, i) => {
+                    const n = i + 1;
+                    const on = dStep === n;
+                    return (
+                      <button key={st.title} type="button" onClick={() => setDStep(n)}
+                        className={["flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition", on ? "bg-cyan-50" : "hover:bg-slate-50"].join(" ")}>
+                        <span className={["grid h-11 w-11 shrink-0 place-items-center rounded-full", on ? "text-cyan-700" : "bg-slate-50 text-slate-600"].join(" ")}>
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6">{st.icon}</svg>
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-[16px] font-bold text-slate-900">{st.title}</span>
+                          <span className="block text-[14px] text-slate-500">{st.sub}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-cyan-100 bg-cyan-50/70 p-5">
+                <div className="flex items-start gap-3">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 h-7 w-7 shrink-0 text-cyan-700"><path d="M9 18h6M10 21h4" /><path d="M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z" /></svg>
+                  <div>
+                    <div className="text-[19px] font-bold text-slate-900">Cadastro mais rápido</div>
+                    <div className="mt-1 text-[15px] text-slate-700">Consulte o CNPJ para reduzir a digitação. Revise os dados retornados.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* barra de ações fixa */}
+          <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur lg:left-[272px]">
+            <div className="flex items-center justify-between gap-3 py-3 pl-8 pr-24">
+              <div className="text-[15px] text-slate-600"><span className="text-red-500">*</span> Campos obrigatórios</div>
+              <div className="flex items-center gap-3">
+                <button type="button" onClick={dBack} disabled={working}
+                  className="h-12 rounded-xl border-2 border-cyan-600 bg-white px-6 text-[16px] font-semibold text-cyan-700 hover:bg-cyan-50 disabled:opacity-40">Cancelar</button>
+                {dStep > 1 ? (
+                  <button type="button" onClick={() => setDStep(dStep - 1)} disabled={working}
+                    className="h-12 rounded-xl border border-slate-300 bg-white px-5 text-[16px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">Voltar</button>
+                ) : null}
+                {editingId && dStep < 4 ? (
+                  <button type="button" onClick={dSave} disabled={working || fillingCnpj}
+                    className="h-12 rounded-xl border border-slate-300 bg-white px-5 text-[16px] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40">{working ? "Salvando…" : "Salvar alterações"}</button>
+                ) : null}
+                {dStep < 4 ? (
+                  <button type="button" onClick={() => setDStep(dStep + 1)} disabled={working}
+                    className="flex h-12 items-center gap-2 rounded-xl bg-cyan-600 px-6 text-[16px] font-semibold text-white hover:bg-cyan-700 disabled:opacity-40">
+                    Continuar
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></svg>
+                  </button>
+                ) : (
+                  <button type="button" onClick={dSave} disabled={working || fillingCnpj}
+                    className="flex h-12 items-center gap-2 rounded-xl bg-cyan-600 px-6 text-[16px] font-semibold text-white hover:bg-cyan-700 disabled:opacity-40">
+                    {working ? "Salvando…" : editingId ? "Salvar alterações" : "Cadastrar loja"}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+
       {creditStoreId ? (
         <div
           className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"
@@ -1613,6 +2186,6 @@ export default function AdmLojasPage() {
           </div>
         </div>
       ) : null}
-    </div>
+    </>
   );
 }

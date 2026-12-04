@@ -352,7 +352,7 @@ export default function PortalShell({
   const pageTitle = (isAdminMode ? pageTitleFor(pathname) : null) ?? title;
 
   // telas já redesenhadas para o computador: sem a moldura branca em volta do conteúdo
-  const bareDesktop = pathname === "/adm/financeiro" || pathname === "/adm/pedidos" || ownMobileChrome;
+  const bareDesktop = pathname === "/adm/financeiro" || pathname === "/adm/pedidos" || pathname === "/adm/lojas" || ownMobileChrome;
 
   const bottomTabs: { label: string; href: string; icon: TabIconName }[] = isAdminMode
     ? [
