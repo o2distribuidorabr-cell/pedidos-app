@@ -5,6 +5,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { PageHeader, Input, Select, Badge } from "@/app/components/ui";
 import {
+  DeskHeader, DeskRefreshButton, DeskNotice, DeskKpis, DeskTabs, DeskCard, DeskSearch, DeskTable, DeskEmpty, DeskPill,
+  DeskPager, dIcons, deskPaginate, deskSelectCls, deskBtnOutline, deskTdCls, deskTrCls, type DeskPillTone,
+} from "@/app/components/desk";
+import {
   MPill,
   MSheet,
   MChip,
@@ -360,6 +364,8 @@ export default function AdmLogisticaPage() {
   const [tab, setTab] = useState<TabKey>("OPEN");
   // só visual (celular): abre/fecha a folha de filtros
   const [mFilterOpen, setMFilterOpen] = useState(false);
+  const [dPage, setDPage] = useState(1); // computador: página da tabela
+  const [dWantStatus, setDWantStatus] = useState<"TODOS" | UnifiedLogisticStatus | null>(null);
 
   const loadData = useCallback(async (isRefresh = false) => {
     try {
@@ -519,6 +525,17 @@ export default function AdmLogisticaPage() {
   useEffect(() => {
     setStatusFilter("TODOS");
   }, [tab]);
+
+  // computador: clicar num indicador abre a aba certa já filtrada
+  useEffect(() => {
+    if (dWantStatus === null) return;
+    setStatusFilter(dWantStatus);
+    setDWantStatus(null);
+  }, [tab, dWantStatus]);
+  function dPickStatus(s: "TODOS" | UnifiedLogisticStatus) {
+    if (tab === "OPEN") setStatusFilter(s);
+    else { setTab("OPEN"); setDWantStatus(s); }
+  }
 
   const rowsByTab = useMemo(() => {
     const delivered = rows.filter((r) => r.unified_logistic_status === "ENTREGUE");
@@ -754,494 +771,94 @@ export default function AdmLogisticaPage() {
       </MSheet>
     </div>
 
-    {/* ===== Computador (layout original) ===== */}
+    {/* ===== Computador (layout novo) ===== */}
     <div className="hidden space-y-6 md:block">
-      <PageHeader
+      <DeskHeader
         title="Logística"
         subtitle="Acompanhe separação, saída para entrega, rastreio e confirmação das entregas."
-        right={
-          <div className="flex flex-wrap gap-2">
-            <PrimaryActionButton
-              onClick={() => loadData(true)}
-              disabled={loading || refreshing}
-            >
-              {refreshing ? "Atualizando..." : "Atualizar"}
-            </PrimaryActionButton>
-
-            <Link href="/adm/pedidos">
-              <SecondaryActionButton>Voltar para pedidos</SecondaryActionButton>
-            </Link>
-          </div>
-        }
+        actions={<>
+          <DeskRefreshButton onClick={() => loadData(true)} loading={refreshing} disabled={loading || refreshing} />
+          <Link href="/adm/pedidos" className={deskBtnOutline}>Ir para pedidos</Link>
+        </>}
       />
 
-      <div className="rounded-[30px] border border-slate-200 bg-[linear-gradient(180deg,#fbfdff_0%,#f6fafc_100%)] p-5 shadow-sm md:p-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="blue">Rastreamento ativo</Badge>
-              <Badge tone="neutral">Painel operacional</Badge>
-            </div>
+      <DeskKpis items={[
+        { label: "Recebidos", value: String(metrics.recebidos), icon: dIcons.box, tone: "blue", onClick: () => { dPickStatus(statusFilter === "RECEBIDO" ? "TODOS" : "RECEBIDO"); setDPage(1); }, active: tab === "OPEN" && statusFilter === "RECEBIDO" },
+        { label: "Em separação", value: String(metrics.separacao), icon: dIcons.layers, tone: "amber", onClick: () => { dPickStatus(statusFilter === "EM_SEPARACAO" ? "TODOS" : "EM_SEPARACAO"); setDPage(1); }, active: tab === "OPEN" && statusFilter === "EM_SEPARACAO" },
+        { label: "Em rota", value: String(metrics.emRota), icon: dIcons.truck, tone: "violet", onClick: () => { dPickStatus(statusFilter === "SAIU_PARA_ENTREGA" ? "TODOS" : "SAIU_PARA_ENTREGA"); setDPage(1); }, active: tab === "OPEN" && statusFilter === "SAIU_PARA_ENTREGA" },
+        { label: "Entregues", value: String(metrics.entregues), icon: dIcons.check, tone: "green", onClick: () => { setTab("DELIVERED"); setDPage(1); }, active: tab === "DELIVERED" },
+      ]} />
 
-            <div className="mt-4 text-sm leading-7 text-slate-700">
-              <div>
-                <span className="font-semibold text-slate-900">Pedidos monitorados:</span>{" "}
-                {metrics.total}
-              </div>
-              <div>
-                <span className="font-semibold text-slate-900">Recebidos:</span>{" "}
-                {metrics.recebidos}
-              </div>
-              <div>
-                <span className="font-semibold text-slate-900">Em separação:</span>{" "}
-                {metrics.separacao}
-              </div>
-              <div>
-                <span className="font-semibold text-slate-900">Em rota:</span>{" "}
-                {metrics.emRota}
-              </div>
-            </div>
-          </div>
+      <DeskTabs value={tab} onChange={(v) => { setTab(v); setDPage(1); }} tabs={[
+        { id: "OPEN", label: "Em acompanhamento", count: rowsByTab.open.length },
+        { id: "DELIVERED", label: "Entregues", count: rowsByTab.delivered.length },
+      ]} />
 
-          <div className="w-full max-w-sm rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Resumo rápido
-            </div>
-
-            <div className="mt-4 space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm text-slate-600">Recebidos</span>
-                <span className="text-sm font-semibold text-slate-900">
-                  {metrics.recebidos}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm text-slate-600">Em separação</span>
-                <span className="text-sm font-semibold text-slate-900">
-                  {metrics.separacao}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm text-slate-600">Em rota</span>
-                <span className="text-sm font-semibold text-slate-900">
-                  {metrics.emRota}
-                </span>
-              </div>
-
-              <div className="h-px bg-slate-200" />
-
-              <div className="flex items-end justify-between gap-3">
-                <span className="text-sm font-semibold text-slate-900">Entregues</span>
-                <span className="text-2xl font-semibold tracking-[-0.03em] text-slate-900">
-                  {metrics.entregues}
-                </span>
-              </div>
-            </div>
-          </div>
+      <DeskCard pad="p-5">
+        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3">
+          <DeskSearch value={search} onChange={(v) => { setSearch(v); setDPage(1); }} placeholder="Pedido, loja, motorista, telefone ou observação" />
+          <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as "TODOS" | UnifiedLogisticStatus); setDPage(1); }} className={deskSelectCls}>
+            {DELIVERY_STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value as SortOption)} className={deskSelectCls}>
+            {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
         </div>
-      </div>
 
-      <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-5">
-        <MetricCard title="Total" value={String(metrics.total)} />
-        <MetricCard title="Recebidos" value={String(metrics.recebidos)} />
-        <MetricCard title="Em separação" value={String(metrics.separacao)} />
-        <MetricCard title="Em rota" value={String(metrics.emRota)} />
-        <MetricCard title="Entregues" value={String(metrics.entregues)} />
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="space-y-6">
-          <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <div className="text-sm font-semibold text-slate-900">Filtros</div>
-                <div className="mt-1 text-sm text-slate-600">
-                  Busque pedidos e refine a operação logística.
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-12">
-              <div className="lg:col-span-6">
-                <Input
-                  label="Buscar"
-                  value={search}
-                  onChange={setSearch}
-                  placeholder="Pedido, loja, motorista, telefone ou observação"
-                />
-              </div>
-
-              <div className="lg:col-span-3">
-                <Select
-                  label="Status logístico"
-                  value={statusFilter}
-                  onChange={(v) =>
-                    setStatusFilter(v as "TODOS" | UnifiedLogisticStatus)
-                  }
-                  options={DELIVERY_STATUS_OPTIONS}
-                />
-              </div>
-
-              <div className="lg:col-span-3">
-                <Select
-                  label="Ordenação"
-                  value={sortBy}
-                  onChange={(v) => setSortBy(v as SortOption)}
-                  options={SORT_OPTIONS.map((option) => ({
-                    value: option.value,
-                    label: option.label,
-                  }))}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <div className="text-sm font-semibold text-slate-900">
-                  Pedidos logísticos ({filteredRows.length})
-                </div>
-                <div className="mt-1 text-sm text-slate-600">
-                  Lista consolidada das entregas em acompanhamento.
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                {tab === "OPEN" ? (
-                  <>
-                    <PrimaryActionButton onClick={() => setTab("OPEN")}>
-                      Em acompanhamento ({rowsByTab.open.length})
-                    </PrimaryActionButton>
-                    <SecondaryActionButton onClick={() => setTab("DELIVERED")}>
-                      Entregues ({rowsByTab.delivered.length})
-                    </SecondaryActionButton>
-                  </>
-                ) : (
-                  <>
-                    <SecondaryActionButton onClick={() => setTab("OPEN")}>
-                      Em acompanhamento ({rowsByTab.open.length})
-                    </SecondaryActionButton>
-                    <PrimaryActionButton onClick={() => setTab("DELIVERED")}>
-                      Entregues ({rowsByTab.delivered.length})
-                    </PrimaryActionButton>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {loading ? (
-              <div className="mt-6 text-sm text-slate-600">Carregando logística...</div>
-            ) : error ? (
-              <div className="mt-6 rounded-[22px] border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                {error}
-              </div>
-            ) : filteredRows.length === 0 ? (
-              <div className="mt-6 text-sm text-slate-600">
-                Nenhum pedido encontrado com os filtros informados.
-              </div>
-            ) : (
+        <div className="mt-4">
+          {loading ? (
+            <DeskEmpty>Carregando logística…</DeskEmpty>
+          ) : error ? (
+            <DeskNotice>{error}</DeskNotice>
+          ) : filteredRows.length === 0 ? (
+            <DeskEmpty>Nenhum pedido encontrado com os filtros informados.</DeskEmpty>
+          ) : (() => {
+            const paged = deskPaginate(filteredRows, dPage, 20);
+            const pt = (t: MTone): DeskPillTone => (t === "yellow" ? "amber" : t);
+            return (
               <>
-                <div className="mt-6 hidden lg:block">
-                  <div className="overflow-auto rounded-[22px] border border-slate-200 max-h-[72vh]">
-                    <table className="min-w-[1280px] w-full border-separate border-spacing-0">
-                      <thead className="sticky top-0 z-20">
-                        <tr className="text-left text-xs text-slate-600">
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                            Pedido
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                            Loja
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                            Status logístico
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                            Motorista
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                            Rastreio
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                            Código
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                            Última atualização
-                          </th>
-                          <th className="sticky right-0 z-30 whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3 text-right shadow-[-1px_0_0_0_#e2e8f0]">
-                            Ações
-                          </th>
-                        </tr>
-                      </thead>
-
-                      <tbody>
-                        {filteredRows.map((row) => (
-                          <tr key={row.order_id} className="group hover:bg-slate-50">
-                            <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top">
-                              <div className="font-semibold text-slate-900">
-                                {row.order_id.slice(0, 8)}
-                              </div>
-                              <div className="mt-1 text-xs text-slate-500">
-                                Criado em {formatDateTime(row.order_created_at)}
-                              </div>
-                              <div className="mt-1 text-xs text-slate-500">
-                                Pedido: {row.order_status ?? "—"}
-                              </div>
-                            </td>
-
-                            <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top">
-                              <div className="font-semibold text-slate-900">
-                                {getStoreLabel(row, storesMap)}
-                              </div>
-                              <div className="mt-1 text-xs text-slate-500">
-                                Store ID: {row.store_id ?? "—"}
-                              </div>
-                            </td>
-
-                            <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top">
-                              <Badge tone={statusBadgeTone(row.unified_logistic_status)}>
-                                {getUnifiedLabel(row.unified_logistic_status)}
-                              </Badge>
-
-                              <div className="mt-2 text-xs text-slate-500">
-                                Saída: {formatDateTime(row.delivery_started_at)}
-                              </div>
-
-                              <div className="mt-1 text-xs text-slate-500">
-                                Finalização: {formatDateTime(row.delivery_finished_at)}
-                              </div>
-                            </td>
-
-                            <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top">
-                              <div className="font-semibold text-slate-900">
-                                {row.delivery_driver_name || "Não informado"}
-                              </div>
-                              <div className="mt-1 text-xs text-slate-500">
-                                {formatPhone(row.delivery_driver_phone)}
-                              </div>
-                              <div className="mt-2 text-xs text-slate-500">
-                                {truncateText(row.delivery_notes, 42)}
-                              </div>
-                            </td>
-
-                            <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top">
-                              <Badge tone={trackingBadgeTone(row.tracking_status)}>
-                                {getTrackingStatusLabel(row.tracking_status)}
-                              </Badge>
-
-                              <div className="mt-2 text-xs text-slate-500">
-                                Token: {row.tracking_token ? "Gerado" : "—"}
-                              </div>
-
-                              <div className="mt-1 text-xs text-slate-500">
-                                Última posição:{" "}
-                                {row.last_lat !== null && row.last_lng !== null
-                                  ? `${row.last_lat.toFixed(5)}, ${row.last_lng.toFixed(5)}`
-                                  : "—"}
-                              </div>
-                            </td>
-
-                            <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top">
-                              <Badge tone={confirmationBadgeTone(row.confirmation_status)}>
-                                {getConfirmationStatusLabel(row.confirmation_status)}
-                              </Badge>
-
-                              <div className="mt-2 text-xs text-slate-500">
-                                Tentativas: {row.attempts ?? 0}
-                                {row.max_attempts ? ` / ${row.max_attempts}` : ""}
-                              </div>
-
-                              <div className="mt-1 text-xs text-slate-500">
-                                Expira em: {formatDateTime(row.code_expires_at)}
-                              </div>
-                            </td>
-
-                            <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top">
-                              <div className="text-sm font-semibold text-slate-900">
-                                {formatDateTime(row.last_seen_at)}
-                              </div>
-                              <div className="mt-1 text-xs text-slate-500">
-                                Confirmado em: {formatDateTime(row.confirmed_at)}
-                              </div>
-                            </td>
-
-                            <td className="sticky right-0 z-10 whitespace-nowrap border-b border-slate-100 bg-white px-4 py-4 align-top text-right shadow-[-1px_0_0_0_#f1f5f9] group-hover:bg-slate-50">
-                              <Link href={`/adm/logistica/${row.order_id}`}>
-                                <SecondaryActionButton>Abrir</SecondaryActionButton>
-                              </Link>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                <div className="mt-6 grid grid-cols-1 gap-4 lg:hidden">
-                  {filteredRows.map((row) => (
-                    <div
-                      key={row.order_id}
-                      className="rounded-[24px] border border-slate-200 bg-slate-50 p-4"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="font-semibold text-slate-900">
-                            Pedido {row.order_id.slice(0, 8)}
-                          </div>
-                          <div className="mt-1 text-sm text-slate-500">
-                            {getStoreLabel(row, storesMap)}
-                          </div>
-                        </div>
-
-                        <Badge tone={statusBadgeTone(row.unified_logistic_status)}>
-                          {getUnifiedLabel(row.unified_logistic_status)}
-                        </Badge>
-                      </div>
-
-                      <div className="mt-4 grid grid-cols-1 gap-3 text-sm">
-                        <div>
-                          <div className="text-slate-500">Motorista</div>
-                          <div className="font-semibold text-slate-900">
-                            {row.delivery_driver_name || "Não informado"}
-                          </div>
-                          <div className="text-slate-500">
-                            {formatPhone(row.delivery_driver_phone)}
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                          <div>
-                            <div className="text-slate-500">Rastreio</div>
-                            <div className="mt-1">
-                              <Badge tone={trackingBadgeTone(row.tracking_status)}>
-                                {getTrackingStatusLabel(row.tracking_status)}
-                              </Badge>
-                            </div>
-                          </div>
-
-                          <div>
-                            <div className="text-slate-500">Código</div>
-                            <div className="mt-1">
-                              <Badge tone={confirmationBadgeTone(row.confirmation_status)}>
-                                {getConfirmationStatusLabel(row.confirmation_status)}
-                              </Badge>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-2 text-xs text-slate-500">
-                          <div>Criado em: {formatDateTime(row.order_created_at)}</div>
-                          <div>Saída: {formatDateTime(row.delivery_started_at)}</div>
-                          <div>Última atualização: {formatDateTime(row.last_seen_at)}</div>
-                          <div>Finalização: {formatDateTime(row.delivery_finished_at)}</div>
-                        </div>
-
-                        <div className="pt-2">
-                          <Link href={`/adm/logistica/${row.order_id}`}>
-                            <PrimaryActionButton>Abrir logística</PrimaryActionButton>
-                          </Link>
-                        </div>
-                      </div>
-                    </div>
+                <DeskTable minWidth={860} headers={["Pedido / Loja", "Status", "Motorista", "Rastreio", "Código", "Atualização", "Ação"]}>
+                  {paged.rows.map((row) => (
+                    <tr key={row.order_id} className={deskTrCls}>
+                      <td className={deskTdCls}>
+                        <Link href={`/adm/logistica/${row.order_id}`} className="group block">
+                          <span className="block font-bold text-slate-900 group-hover:text-cyan-700">{getStoreLabel(row, storesMap)}</span>
+                          <span className="block text-[13px] text-slate-500">Pedido {row.order_id.slice(0, 8)} · {formatDateTime(row.order_created_at)}</span>
+                        </Link>
+                      </td>
+                      <td className={deskTdCls}>
+                        <DeskPill tone={pt(mLogisticTone(row.unified_logistic_status))}>{getUnifiedLabel(row.unified_logistic_status)}</DeskPill>
+                        {row.delivery_started_at ? <div className="mt-1 whitespace-nowrap text-[13px] text-slate-500">Saída {formatDateTime(row.delivery_started_at)}</div> : null}
+                      </td>
+                      <td className={deskTdCls}>
+                        <div className={row.delivery_driver_name ? "font-semibold text-slate-900" : "text-slate-500"}>{row.delivery_driver_name || "Não informado"}</div>
+                        {row.delivery_driver_phone ? <div className="whitespace-nowrap text-[13px] text-slate-500">{formatPhone(row.delivery_driver_phone)}</div> : null}
+                      </td>
+                      <td className={deskTdCls}><DeskPill tone={pt(mBadgeTone(trackingBadgeTone(row.tracking_status)))}>{getTrackingStatusLabel(row.tracking_status)}</DeskPill></td>
+                      <td className={deskTdCls}>
+                        <DeskPill tone={pt(mBadgeTone(confirmationBadgeTone(row.confirmation_status)))}>{getConfirmationStatusLabel(row.confirmation_status)}</DeskPill>
+                        {row.attempts ? <div className="mt-1 text-[13px] text-slate-500">Tentativas {row.attempts}{row.max_attempts ? `/${row.max_attempts}` : ""}</div> : null}
+                      </td>
+                      <td className={deskTdCls + " whitespace-nowrap text-slate-700"}>
+                        {formatDateTime(row.last_seen_at)}
+                        {row.confirmed_at ? <div className="text-[13px] text-emerald-700">Confirmado {formatDateTime(row.confirmed_at)}</div> : null}
+                      </td>
+                      <td className={deskTdCls}>
+                        <Link href={`/adm/logistica/${row.order_id}`}
+                          className="flex h-10 w-[84px] items-center justify-center rounded-xl border border-slate-300 bg-white text-[14px] font-semibold text-slate-800 hover:bg-slate-50">
+                          Abrir
+                        </Link>
+                      </td>
+                    </tr>
                   ))}
-                </div>
+                </DeskTable>
+                <DeskPager page={paged.page} pages={paged.pages} total={filteredRows.length} shown={paged.rows.length} label="pedidos" onPage={setDPage} />
               </>
-            )}
-          </div>
+            );
+          })()}
         </div>
-
-        <div>
-          <div className="xl:sticky xl:top-24">
-            <div className="rounded-[30px] border border-slate-200 bg-[linear-gradient(180deg,#ffffff_0%,#f8fbfd_100%)] p-5 shadow-sm md:p-6">
-              <div className="text-lg font-semibold tracking-[-0.02em] text-slate-900">
-                Ações
-              </div>
-
-              <div className="mt-1 text-sm text-slate-600">
-                Navegação rápida da logística.
-              </div>
-
-              <div className="mt-6 grid gap-3">
-                <PrimaryActionButton
-                  onClick={() => loadData(true)}
-                  disabled={loading || refreshing}
-                >
-                  {refreshing ? "Atualizando..." : "Atualizar painel"}
-                </PrimaryActionButton>
-
-                <Link href="/adm/pedidos">
-                  <SecondaryActionButton>Voltar para pedidos</SecondaryActionButton>
-                </Link>
-              </div>
-
-              <div className="mt-6 rounded-[22px] border border-slate-200 bg-white p-4">
-                <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Situação
-                </div>
-
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Badge tone="neutral">Total: {metrics.total}</Badge>
-                  <Badge tone="neutral">Recebidos: {metrics.recebidos}</Badge>
-                  <Badge tone="yellow">Separação: {metrics.separacao}</Badge>
-                  <Badge tone="blue">Em rota: {metrics.emRota}</Badge>
-                  <Badge tone="green">Entregues: {metrics.entregues}</Badge>
-                </div>
-              </div>
-
-              <div className="mt-4 rounded-[22px] border border-slate-200 bg-white p-4">
-                <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Filtros ativos
-                </div>
-
-                <div className="mt-3 space-y-2 text-sm text-slate-700">
-                  <div className="flex items-center justify-between gap-3">
-                    <span>Aba</span>
-                    <span className="font-semibold text-slate-900">
-                      {tab === "OPEN" ? "Em acompanhamento" : "Entregues"}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3">
-                    <span>Status</span>
-                    <span className="font-semibold text-slate-900">
-                      {statusFilter === "TODOS"
-                        ? "Todos"
-                        : getUnifiedLabel(statusFilter)}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3">
-                    <span>Ordenação</span>
-                    <span className="font-semibold text-slate-900">
-                      {SORT_OPTIONS.find((item) => item.value === sortBy)?.label ?? "—"}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3">
-                    <span>Busca</span>
-                    <span className="max-w-[140px] truncate font-semibold text-slate-900">
-                      {search || "Sem filtro"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 rounded-[22px] border border-slate-200 bg-white p-4">
-                <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Observação
-                </div>
-
-                <div className="mt-3 text-sm text-slate-600">
-                  Esta tela agora usa o status logístico padronizado do pedido e mantém rastreio,
-                  confirmação e motorista sincronizados com a área de logística.
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      </DeskCard>
+      <div className="text-[14px] text-slate-500">A lista se atualiza sozinha a cada 30 segundos.</div>
     </div>
     </>
   );
