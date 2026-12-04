@@ -5,7 +5,11 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import PortalShell from "@/app/components/PortalShell";
 import { PageHeader, Card, Badge } from "@/app/components/ui";
-import { MPill, MChip, MSearchBar, mCardClass } from "@/app/components/mobileUi";
+import { MPill, MChip, MSearchBar, mCardClass, shortCode } from "@/app/components/mobileUi";
+import {
+  DeskHeader, DeskNotice, DeskCard, DeskSearch, DeskTable, DeskEmpty, DeskPill, DIcon, dIcons,
+  deskSelectCls, deskBtnPrimary, deskBtnOutline, deskBtnDanger, deskTdCls, deskTrCls,
+} from "@/app/components/desk";
 
 type Product = {
   id: string;
@@ -864,453 +868,191 @@ export default function PedidoPage() {
       </div>
 
       {/* ===== Computador (layout original) ===== */}
+      {/* ===== Computador (layout novo) ===== */}
       <div className="hidden space-y-6 md:block">
-        <PageHeader
+        <DeskHeader
           title="Novo pedido"
-          subtitle={
-            storeName && storeName !== "-"
-              ? `Selecione os itens e quantidades da loja ${storeName}.`
-              : "Selecione os itens e quantidades do pedido."
-          }
-          right={
-            <div className="flex flex-wrap gap-2">
-              <SecondaryActionButton onClick={() => router.push("/pedidos")}>
-                Histórico
-              </SecondaryActionButton>
-
-              <PrimaryActionButton onClick={onContinue} disabled={continueBlocked}>
-                {hasOverdue ? "Bloqueado por vencidos" : `Continuar (${money(grandTotal)})`}
-              </PrimaryActionButton>
-            </div>
-          }
+          subtitle={storeName && storeName !== "-" ? `Escolha os produtos e as quantidades · ${storeName}` : "Escolha os produtos e as quantidades do pedido."}
+          actions={<button type="button" onClick={() => router.push("/pedidos")} className={deskBtnOutline}>Ver meus pedidos</button>}
         />
 
         {!loading && storeId && (overdueLoading || hasOverdue) ? (
-          <div className="rounded-[28px] border border-amber-200 bg-[linear-gradient(180deg,#fffaf0_0%,#fff7e8_100%)] p-5 shadow-sm">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-              <div className="max-w-2xl">
-                <div className="flex items-center gap-2">
-                  <div className="text-base font-semibold text-amber-900">
-                    Atenção: existem títulos vencidos
-                  </div>
-                  <Badge tone="yellow">Bloqueado</Badge>
-                </div>
-
-                <div className="mt-2 text-sm leading-6 text-amber-900/80">
-                  Para criar novos pedidos, regularize os títulos vencidos no Financeiro.
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-5">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-red-100 text-red-600"><DIcon>{dIcons.alert}</DIcon></span>
+                <div>
+                  <div className="text-[17px] font-bold text-red-900">Existem títulos vencidos</div>
+                  <div className="text-[15px] text-red-800">Para fazer novos pedidos, regularize os títulos vencidos no Financeiro.</div>
                 </div>
               </div>
-
-              <div className="flex flex-wrap gap-2">
-                <SecondaryActionButton onClick={() => router.push("/financeiro")}>
-                  Ir para Financeiro
-                </SecondaryActionButton>
-
-                <SecondaryActionButton
-                  onClick={() => loadOverdues(storeId)}
-                  disabled={overdueLoading}
-                >
-                  {overdueLoading ? "Verificando..." : "Atualizar vencidos"}
-                </SecondaryActionButton>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => loadOverdues(storeId)} disabled={overdueLoading} className={deskBtnOutline}>
+                  {overdueLoading ? "Verificando…" : "Verificar de novo"}
+                </button>
+                <button type="button" onClick={() => router.push("/financeiro")} className={deskBtnDanger}>Ir para o Financeiro</button>
               </div>
             </div>
-
-            <div className="mt-4">
-              {overdueLoading ? (
-                <div className="text-sm text-slate-600">Carregando títulos vencidos...</div>
-              ) : overdues.length === 0 ? (
-                <div className="text-sm text-slate-600">Nenhum título vencido encontrado.</div>
-              ) : (
-                <div className="grid gap-3">
-                  {overdues.map((o) => (
-                    <div
-                      key={o.id}
-                      className="rounded-2xl border border-amber-200 bg-white/80 px-4 py-3"
-                    >
-                      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                        <div className="min-w-0">
-                          <div className="font-mono text-xs text-slate-500 truncate">{o.id}</div>
-                          <div className="mt-1 text-sm text-slate-800">
-                            Vencimento: <b>{fmtYMDToBR(o.due_date)}</b>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <Badge tone="red">Vencido</Badge>
-                          <SecondaryActionButton onClick={() => router.push("/financeiro")}>
-                            Ver no Financeiro
-                          </SecondaryActionButton>
-                        </div>
-                      </div>
+            {overdueLoading ? (
+              <div className="mt-4 text-[15px] text-red-800">Carregando títulos vencidos…</div>
+            ) : overdues.length > 0 ? (
+              <div className="mt-4 divide-y divide-red-100 rounded-xl border border-red-200 bg-white">
+                {overdues.map((o) => (
+                  <div key={o.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <div className="font-semibold text-slate-900">Pedido {shortCode(o.id)}</div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-[14px] text-red-700">Venceu em {fmtYMDToBR(o.due_date)}</span>
+                      <DeskPill tone="red">Vencido</DeskPill>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </div>
         ) : null}
 
-        {msg ? (
-          <Card title="Erro">
-            <div className="text-sm whitespace-pre-wrap text-red-600">{msg}</div>
-          </Card>
-        ) : null}
+        {msg ? <DeskNotice>{msg}</DeskNotice> : null}
 
         {loading ? (
-          <Card>
-            <div className="text-sm text-slate-600">Carregando...</div>
-          </Card>
+          <DeskCard><DeskEmpty>Carregando…</DeskEmpty></DeskCard>
         ) : null}
 
         {!loading && !msg ? (
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-            <div className="space-y-6">
-              <div className="rounded-[30px] border border-slate-200 bg-[linear-gradient(180deg,#fbfdff_0%,#f6fafc_100%)] p-5 shadow-sm md:p-6">
-                <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-                  <div>
-                    <div className="text-sm font-semibold text-slate-900">Entrega</div>
-                    <div className="mt-1 text-sm text-slate-600">
-                      Escolha entre retirada ou frete padrão da loja.
-                    </div>
-
-                    <div className="mt-4 max-w-md">
-                      <SegmentedSwitch
-                        value={deliveryMode}
-                        onChange={(v) => setDeliveryMode(v as "RETIRADA" | "FRETE")}
-                        disabled={hasOverdue}
-                        options={[
-                          { value: "RETIRADA", label: "Retirada" },
-                          { value: "FRETE", label: "Frete" },
-                        ]}
-                      />
-                    </div>
-
-                    <div className="mt-3 text-xs text-slate-500">
-                      Quantidades com <b>passo</b> são travadas por caixa ou lote.
-                    </div>
-
-                    {hasOverdue ? (
-                      <div className="mt-3 text-sm text-red-700">
-                        Você possui títulos vencidos. Regularize no <b>Financeiro</b> para continuar.
-                      </div>
-                    ) : null}
-                  </div>
-
-                  <div className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Resumo da entrega
-                    </div>
-
-                    <div className="mt-4 grid gap-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-sm text-slate-600">Modalidade</span>
-                        {deliveryMode === "FRETE" ? (
-                          <Badge tone="yellow">Frete</Badge>
-                        ) : (
-                          <Badge tone="neutral">Retirada</Badge>
-                        )}
-                      </div>
-
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-sm text-slate-600">Frete aplicado</span>
-                        <span className="text-sm font-semibold text-slate-900">
-                          {money(freightApplied)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-sm text-slate-600">Itens selecionados</span>
-                        <span className="text-sm font-semibold text-slate-900">
-                          {selectedItemsCount}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+          <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-6">
+            <DeskCard
+              title={`Produtos (${filteredProducts.length})`}
+              subtitle="Ajuste as quantidades. Itens com passo são vendidos por caixa ou lote."
+              right={<div className="w-[260px]"><DeskSearch value={search} onChange={setSearch} placeholder="Buscar por nome ou SKU" /></div>}
+            >
+              <div className="mb-4 grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-3 rounded-xl border border-cyan-100 bg-cyan-50/60 p-4">
+                <div className="col-span-4">
+                  <div className="text-[15px] font-bold text-cyan-800">Sugestão de compras</div>
+                  <div className="text-[13px] text-slate-600">Com base nos seus pedidos aprovados</div>
                 </div>
+                <label className="block">
+                  <span className="mb-1 block text-[13px] font-semibold text-slate-600">Analisar últimos</span>
+                  <select value={suggPeriod} onChange={(e) => setSuggPeriod(e.target.value)} className={deskSelectCls + " !h-10 w-full"}>
+                    <option value="7">7 dias</option>
+                    <option value="14">14 dias</option>
+                    <option value="30">30 dias</option>
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[13px] font-semibold text-slate-600">Cobrir</span>
+                  <select value={suggCoverage} onChange={(e) => setSuggCoverage(e.target.value)} className={deskSelectCls + " !h-10 w-full"}>
+                    <option value="7">7 dias</option>
+                    <option value="14">14 dias</option>
+                    <option value="30">30 dias</option>
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[13px] font-semibold text-slate-600">Margem</span>
+                  <select value={suggMargin} onChange={(e) => setSuggMargin(e.target.value)} className={deskSelectCls + " !h-10 w-full"}>
+                    <option value="0">Nenhuma</option>
+                    <option value="1">+1 dia</option>
+                    <option value="2">+2 dias</option>
+                    <option value="3">+3 dias</option>
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  disabled={hasOverdue || suggLoading || Object.keys(suggestions).length === 0}
+                  onClick={() => {
+                    for (const p of products) {
+                      const sugg = suggestions[p.id];
+                      if (sugg && sugg > 0) setQty(p, sugg);
+                    }
+                  }}
+                  className={deskBtnPrimary + " !min-h-[40px]"}
+                >
+                  {suggLoading ? "Calculando…" : "Aplicar sugestões"}
+                </button>
               </div>
 
-              <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-                {/* ── Sugestão de compras ───────────────────────────────────── */}
-                <div className="mb-5 rounded-[22px] border border-cyan-100 bg-cyan-50/60 p-4">
-                  <div className="flex flex-wrap items-end gap-4">
-                    <div>
-                      <div className="text-xs font-semibold uppercase tracking-wide text-cyan-700">
-                        Sugestão de compras
-                      </div>
-                      <div className="mt-0.5 text-xs text-slate-500">
-                        Baseado no histórico de pedidos aprovados
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap gap-3">
-                      <div>
-                        <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                          Analisar
-                        </label>
-                        <select
-                          value={suggPeriod}
-                          onChange={(e) => setSuggPeriod(e.target.value)}
-                          className="h-9 rounded-[14px] border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-cyan-300 focus:ring-2 focus:ring-cyan-100"
-                        >
-                          <option value="7">Últimos 7 dias</option>
-                          <option value="14">Últimos 14 dias</option>
-                          <option value="30">Últimos 30 dias</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                          Cobrir
-                        </label>
-                        <select
-                          value={suggCoverage}
-                          onChange={(e) => setSuggCoverage(e.target.value)}
-                          className="h-9 rounded-[14px] border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-cyan-300 focus:ring-2 focus:ring-cyan-100"
-                        >
-                          <option value="7">7 dias</option>
-                          <option value="14">14 dias</option>
-                          <option value="30">30 dias</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                          Margem de segurança
-                        </label>
-                        <select
-                          value={suggMargin}
-                          onChange={(e) => setSuggMargin(e.target.value)}
-                          className="h-9 rounded-[14px] border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-cyan-300 focus:ring-2 focus:ring-cyan-100"
-                        >
-                          <option value="0">Sem margem</option>
-                          <option value="1">+1 dia</option>
-                          <option value="2">+2 dias</option>
-                          <option value="3">+3 dias</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={hasOverdue || suggLoading || Object.keys(suggestions).length === 0}
-                      onClick={() => {
-                        for (const p of products) {
-                          const sugg = suggestions[p.id];
-                          if (sugg && sugg > 0) setQty(p, sugg);
-                        }
-                      }}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-[14px] bg-cyan-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {suggLoading ? "Calculando..." : "↑ Aplicar todas as sugestões"}
-                    </button>
-                  </div>
-                </div>
-                {/* ─────────────────────────────────────────────────────────── */}
-
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-                  <div>
-                    <div className="text-sm font-semibold text-slate-900">
-                      Produtos ({filteredProducts.length})
-                    </div>
-                    <div className="mt-1 text-sm text-slate-600">
-                      Use a busca para localizar mais rápido e ajuste as quantidades.
-                    </div>
-                  </div>
-
-                  <div className="w-full lg:w-[320px]">
-                    <label className="mb-2 block text-[13px] font-semibold text-slate-700">
-                      Buscar produto
-                    </label>
-                    <input
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Buscar por nome ou SKU"
-                      className="h-12 w-full rounded-[18px] border border-slate-200 bg-slate-50/70 px-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-cyan-300 focus:bg-white focus:ring-4 focus:ring-cyan-100"
-                    />
-                  </div>
-                </div>
-
-                {filteredProducts.length === 0 ? (
-                  <div className="mt-6 rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-600">
-                    Nenhum produto encontrado.
-                  </div>
-                ) : (
-                  <div className="mt-6 grid gap-4">
-                    {filteredProducts.map((p) => {
-                      const unit = (p.unit ?? "un").toString();
-                      const unit_cost = Number(p.unit_cost ?? 0) || 0;
-                      const qty = cart[p.id]?.qty ?? 0;
-                      const step = getStep(p);  // ← CORRIGIDO: passa o objeto p
-                      const lineTotal = qty * unit_cost;
-                      const selected = qty > 0;
-                      const sugg = suggestions[p.id] ?? 0;
-                      const avg  = dailyAvg[p.id] ?? 0;
-
-                      return (
-                        <div
-                          key={p.id}
-                          className={[
-                            "rounded-[26px] border p-4 transition md:p-5",
-                            selected
-                              ? "border-cyan-200 bg-cyan-50/40"
-                              : "border-slate-200 bg-white",
-                            hasOverdue ? "opacity-60" : "",
-                          ].join(" ")}
-                        >
-                          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <div className="text-base font-semibold text-slate-900">
-                                  {p.name}
-                                </div>
-
-                                {selected ? <Badge tone="blue">Selecionado</Badge> : null}
-                                {step !== 1 ? <Badge tone="yellow">Passo {step}</Badge> : null}
-                              </div>
-
-                              <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-slate-600">
-                                <span className="font-mono text-xs text-slate-500">
-                                  SKU {p.sku}
-                                </span>
-                                <span>Unidade: {unit}</span>
-                                <span className="font-semibold text-slate-900">
-                                  {money(unit_cost)}
-                                </span>
-                              </div>
-
-                              {sugg > 0 ? (
-                                <div className="mt-2 flex flex-wrap items-center gap-3">
-                                  <span className="inline-flex items-center gap-1 rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-sm font-bold text-cyan-700">
-                                    ✦ Sugestão: {sugg} {unit}
-                                  </span>
-                                  <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-sm font-semibold text-slate-600">
-                                    Consumo ({suggPeriod}d): {avg} {unit}
-                                  </span>
-                                  {!hasOverdue && qty !== sugg ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => setQty(p, sugg)}
-                                      className="text-xs font-semibold text-cyan-600 underline-offset-2 hover:underline"
-                                    >
-                                      Usar
-                                    </button>
-                                  ) : null}
-                                </div>
+              {filteredProducts.length === 0 ? (
+                <DeskEmpty>Nenhum produto encontrado.</DeskEmpty>
+              ) : (
+                <DeskTable minWidth={0} headers={["Produto", "Preço", "Quantidade", <span key="t" className="block text-right">Total</span>]}>
+                  {filteredProducts.map((p) => {
+                    const unit = (p.unit ?? "un").toString();
+                    const unit_cost = Number(p.unit_cost ?? 0) || 0;
+                    const qty = cart[p.id]?.qty ?? 0;
+                    const step = getStep(p);
+                    const selected = qty > 0;
+                    const sugg = suggestions[p.id] ?? 0;
+                    const avg = dailyAvg[p.id] ?? 0;
+                    return (
+                      <tr key={p.id} className={[deskTrCls, selected ? "bg-cyan-50/50" : "", hasOverdue ? "opacity-60" : ""].join(" ")}>
+                        <td className={deskTdCls}>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-slate-900">{p.name}</span>
+                            {step !== 1 ? <DeskPill tone="amber">Passo {step}</DeskPill> : null}
+                          </div>
+                          <div className="text-[13px] text-slate-500">SKU {p.sku} · {unit}</div>
+                          {sugg > 0 ? (
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px]">
+                              <span className="font-semibold text-cyan-700">Sugestão: {sugg} {unit}</span>
+                              <span className="text-slate-500">· consumo {suggPeriod}d: {avg} {unit}</span>
+                              {!hasOverdue && qty !== sugg ? (
+                                <button type="button" onClick={() => setQty(p, sugg)} className="font-semibold text-cyan-700 hover:underline">Usar</button>
                               ) : null}
                             </div>
-
-                            <div className="flex flex-col gap-3 xl:items-end">
-                              <QtyControl
-                                value={qty}
-                                step={step}
-                                disabled={hasOverdue}
-                                onDecrease={() => dec(p)}
-                                onIncrease={() => inc(p)}
-                                onChange={(v) => setQty(p, v)}
-                              />
-
-                              <div className="text-right">
-                                <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                  Total do item
-                                </div>
-                                <div className="text-lg font-semibold text-slate-900">
-                                  {money(lineTotal)}
-                                </div>
-                              </div>
-                            </div>
+                          ) : null}
+                        </td>
+                        <td className={deskTdCls + " whitespace-nowrap text-slate-700"}>{money(unit_cost)}</td>
+                        <td className={deskTdCls}>
+                          <div className="flex items-center gap-1.5">
+                            <button type="button" onClick={() => dec(p)} disabled={hasOverdue || qty <= 0} aria-label="Diminuir"
+                              className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 bg-white text-[18px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">−</button>
+                            <input type="number" value={qty} step={step} min={0} disabled={hasOverdue}
+                              onChange={(e) => { const raw = parseFloat(e.target.value); setQty(p, Number.isFinite(raw) ? raw : 0); }}
+                              className="h-9 w-16 rounded-lg border border-slate-300 bg-white px-1 text-center text-[15px] font-semibold text-slate-900 outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100" />
+                            <button type="button" onClick={() => inc(p)} disabled={hasOverdue} aria-label="Aumentar"
+                              className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 bg-white text-[18px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">+</button>
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
+                        </td>
+                        <td className={deskTdCls + " whitespace-nowrap text-right font-bold " + (selected ? "text-slate-900" : "text-slate-400")}>{money(qty * unit_cost)}</td>
+                      </tr>
+                    );
+                  })}
+                </DeskTable>
+              )}
+            </DeskCard>
 
-            <div>
-              <div className="xl:sticky xl:top-24">
-                <div className="rounded-[30px] border border-slate-200 bg-[linear-gradient(180deg,#ffffff_0%,#f8fbfd_100%)] p-5 shadow-sm md:p-6">
-                  <div className="text-lg font-semibold tracking-[-0.02em] text-slate-900">
-                    Resumo do pedido
-                  </div>
+            <div className="sticky top-6 space-y-6">
+              <DeskCard title="Entrega">
+                <div className="grid grid-cols-2 gap-2">
+                  {([["RETIRADA", "Retirada", "Busco na distribuidora"], ["FRETE", "Frete", "Entregar na loja"]] as const).map(([v, l, d]) => (
+                    <button key={v} type="button" disabled={hasOverdue} onClick={() => setDeliveryMode(v)}
+                      className={["rounded-xl border-2 px-3 py-3 text-left transition disabled:opacity-50", deliveryMode === v ? "border-cyan-600 bg-cyan-50" : "border-slate-200 bg-white hover:border-slate-300"].join(" ")}>
+                      <div className={["text-[15px] font-bold", deliveryMode === v ? "text-cyan-800" : "text-slate-900"].join(" ")}>{l}</div>
+                      <div className="text-[13px] text-slate-500">{d}</div>
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-3 flex justify-between text-[15px]"><span className="text-slate-600">Frete aplicado</span><b className="text-slate-900">{money(freightApplied)}</b></div>
+              </DeskCard>
 
-                  <div className="mt-1 text-sm text-slate-600">
-                    Confira os valores antes de continuar.
-                  </div>
-
-                  <div className="mt-6 space-y-4">
-                    <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        Itens
-                      </div>
-                      <div className="mt-1 text-2xl font-semibold text-slate-900">
-                        {selectedItemsCount}
-                      </div>
-                      <div className="mt-1 text-xs text-slate-500">
-                        Quantidade total: {selectedUnitsCount}
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-sm text-slate-600">Subtotal dos itens</span>
-                        <span className="text-sm font-semibold text-slate-900">
-                          {money(itemsTotal)}
-                        </span>
-                      </div>
-
-                      <div className="mt-3 flex items-center justify-between gap-3">
-                        <span className="text-sm text-slate-600">Frete</span>
-                        <span className="text-sm font-semibold text-slate-900">
-                          {money(freightApplied)}
-                        </span>
-                      </div>
-
-                      <div className="my-4 h-px bg-slate-200" />
-
-                      <div className="flex items-end justify-between gap-3">
-                        <div>
-                          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            Total do pedido
-                          </div>
-                          <div className="mt-1 text-3xl font-semibold tracking-[-0.03em] text-slate-900">
-                            {money(grandTotal)}
-                          </div>
-                        </div>
-
-                        {deliveryMode === "FRETE" ? (
-                          <Badge tone="yellow">Frete</Badge>
-                        ) : (
-                          <Badge tone="neutral">Retirada</Badge>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="grid gap-3">
-                      <PrimaryActionButton onClick={onContinue} disabled={continueBlocked} fullWidth>
-                        {hasOverdue ? "Bloqueado por vencidos" : "Continuar pedido"}
-                      </PrimaryActionButton>
-
-                      <SecondaryActionButton
-                        onClick={() => router.push("/pedidos")}
-                        fullWidth
-                      >
-                        Ver histórico
-                      </SecondaryActionButton>
-                    </div>
-
-                    {hasOverdue ? (
-                      <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                        Regularize os títulos vencidos no <b>Financeiro</b> para criar novos pedidos.
-                      </div>
-                    ) : !hasItems ? (
-                      <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-                        Selecione pelo menos um item para continuar.
-                      </div>
-                    ) : null}
+              <DeskCard title="Resumo do pedido">
+                <div className="space-y-3 text-[15px]">
+                  <div className="flex justify-between"><span className="text-slate-600">Itens</span><b className="text-slate-900">{selectedItemsCount} <span className="font-normal text-slate-500">({selectedUnitsCount} un.)</span></b></div>
+                  <div className="flex justify-between"><span className="text-slate-600">Subtotal</span><b className="text-slate-900">{money(itemsTotal)}</b></div>
+                  <div className="flex justify-between"><span className="text-slate-600">Frete</span><b className="text-slate-900">{money(freightApplied)}</b></div>
+                  <div className="flex items-end justify-between border-t border-slate-200 pt-3">
+                    <span className="font-semibold text-slate-700">Total</span>
+                    <span className="text-[26px] font-extrabold text-slate-900">{money(grandTotal)}</span>
                   </div>
                 </div>
-              </div>
+                <button type="button" onClick={onContinue} disabled={continueBlocked} className={deskBtnPrimary + " mt-5 w-full justify-center"}>
+                  {hasOverdue ? "Bloqueado por vencidos" : "Continuar pedido"}
+                  {!hasOverdue ? <DIcon>{dIcons.arrowRight}</DIcon> : null}
+                </button>
+                {hasOverdue ? (
+                  <div className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-[14px] text-red-700">Regularize os títulos vencidos no Financeiro para fazer pedidos.</div>
+                ) : !hasItems ? (
+                  <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-[14px] text-slate-600">Escolha pelo menos um produto para continuar.</div>
+                ) : null}
+              </DeskCard>
             </div>
           </div>
         ) : null}
