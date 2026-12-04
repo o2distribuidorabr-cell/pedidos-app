@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import BrandMark from "./BrandMark";
+import SideMenu from "./SideMenu";
 import WhatsNewModal from "./WhatsNewModal";
 import { supabase } from "@/lib/supabaseClient";
 import {
@@ -14,13 +14,6 @@ import {
 } from "@/lib/adminPermissions";
 
 type Mode = "franchisee" | "admin" | null;
-
-type AdminMenuItem = {
-  label: string;
-  href: string;
-  allowed: (permissions: AdminPermissions) => boolean;
-  exact?: boolean;
-};
 
 type RoutePermissionRule = {
   prefix: string;
@@ -58,42 +51,6 @@ function LogoutIcon() {
       <path d="M10 17l5-5-5-5" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M15 12H3" strokeLinecap="round" />
     </svg>
-  );
-}
-
-function NavItem({
-  href,
-  label,
-  exact,
-  onNavigate,
-}: {
-  href: string;
-  label: string;
-  exact?: boolean;
-  onNavigate?: () => void;
-}) {
-  const pathname = usePathname();
-  const active = exact ? pathname === href : (pathname === href || pathname.startsWith(href + "/"));
-
-  return (
-    <Link
-      href={href}
-      onClick={onNavigate}
-      className={[
-        "group flex items-center gap-3 rounded-[18px] px-4 py-3 text-sm transition-all duration-200",
-        active
-          ? "bg-cyan-600 text-white shadow-[0_14px_34px_rgba(8,145,178,0.24)]"
-          : "text-slate-600 hover:bg-slate-100",
-      ].join(" ")}
-    >
-      <span
-        className={[
-          "h-2.5 w-2.5 rounded-full transition",
-          active ? "bg-white" : "bg-slate-300 group-hover:bg-slate-400",
-        ].join(" ")}
-      />
-      <span className="font-semibold">{label}</span>
-    </Link>
   );
 }
 
@@ -363,48 +320,6 @@ export default function PortalShell({
     router.refresh();
   }
 
-  const adminItems: AdminMenuItem[] = [
-    { label: "Dashboard", href: "/adm/dashboard", allowed: (p) => p.can_dashboard },
-    { label: "Pedidos", href: "/adm/pedidos", allowed: (p) => p.can_orders },
-    { label: "Logística", href: "/adm/logistica", allowed: (p) => p.can_expedition },
-    { label: "Expedição", href: "/adm/expedicao", allowed: (p) => p.can_expedition },
-    { label: "Mapa de separação", href: "/adm/expedicao/mapa-separacao", allowed: (p) => p.can_separation_map },
-    { label: "Emissão fiscal", href: "/adm/emissao-fiscal", allowed: (p) => p.can_fiscal_issue },
-    { label: "Importar XML compra", href: "/adm/importar-xml", allowed: (p) => p.can_fiscal_issue },
-    { label: "Fiscal de produtos", href: "/adm/fiscal-produtos", allowed: (p) => p.can_fiscal_products },
-    { label: "Regras fiscais", href: "/adm/regras-fiscais", allowed: (p) => p.can_fiscal_rules },
-    { label: "Cadastros", href: "/adm/cadastros", allowed: (p) => p.can_registrations },
-    { label: "Usuários", href: "/adm/usuarios", allowed: (p) => p.can_users },
-    { label: "Lojas", href: "/adm/lojas", allowed: (p) => p.can_stores },
-    { label: "Produtos", href: "/adm/produtos", allowed: (p) => p.can_products },
-    { label: "Emitentes", href: "/adm/emitentes", allowed: (p) => p.can_emitters },
-    { label: "Financeiro", href: "/adm/financeiro", allowed: (p) => p.can_financial },
-    { label: "Extrato de crédito", href: "/adm/credito", allowed: (p) => p.can_credit, exact: true },
-    { label: "Estorno de crédito", href: "/adm/credito/estorno", allowed: (p) => p.can_credit },
-    { label: "Estoque", href: "/adm/estoque", allowed: (p) => p.can_stock },
-    { label: "Entrada de estoque", href: "/adm/estoque/entrada", allowed: (p) => p.can_stock },
-    { label: "Inventário", href: "/adm/estoque/inventario", allowed: (p) => p.can_stock },
-    { label: "Movimentação", href: "/adm/estoque/movimentacao", allowed: (p) => p.can_stock },
-    { label: "Relatório de margem", href: "/adm/estoque/relatorio", allowed: (p) => p.can_stock },
-    { label: "Planejamento de compras", href: "/adm/estoque/compras", allowed: (p) => p.can_stock },
-    { label: "Gerar XML de pedidos", href: "/adm/estoque/xml-pedido", allowed: (p) => p.can_stock },
-    { label: "Baixa retroativa", href: "/adm/estoque/baixa-retroativa", allowed: (p) => p.can_stock },
-  ];
-
-  const franchiseeItems: { label: string; href: string; exact?: boolean }[] = [
-    { label: "Dashboard", href: "/dashboard" },
-    { label: "Pedidos e entregas", href: "/pedidos" },
-    { label: "Novo pedido", href: "/pedido" },
-    { label: "Financeiro", href: "/financeiro" },
-    { label: "Extrato de crédito", href: "/extrato" },
-  ];
-
-  const items = isAdminMode
-    ? adminItems
-        .filter((it) => it.allowed(adminPermissions))
-        .map((it) => ({ label: it.label, href: it.href, exact: it.exact }))
-    : franchiseeItems;
-
   if (!mode) return <div className="min-h-screen bg-slate-50" />;
 
   return (
@@ -426,7 +341,7 @@ export default function PortalShell({
         ].join(" ")}
         aria-hidden={!menuOpen}
       >
-        <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain px-6 py-6 [-webkit-overflow-scrolling:touch] touch-pan-y">
+        <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain px-4 py-5 [-webkit-overflow-scrolling:touch] touch-pan-y">
           <div className="flex items-center justify-between">
             <BrandMark isAdmin={isAdminMode} />
             <TopButton onClick={() => setMenuOpen(false)} title="Fechar">
@@ -434,25 +349,16 @@ export default function PortalShell({
             </TopButton>
           </div>
 
-          <div className="mt-8 shrink-0">
-            <div className="px-1 pb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-              Menu
-            </div>
-            <div className="space-y-2">
-              {items.map((it) => (
-                <NavItem
-                  key={it.href}
-                  href={it.href}
-                  label={it.label}
-                  exact={it.exact}
-                  onNavigate={() => setMenuOpen(false)}
-                />
-              ))}
-            </div>
+          <div className="mt-6 shrink-0">
+            <SideMenu
+              isAdmin={isAdminMode}
+              permissions={adminPermissions}
+              onNavigate={() => setMenuOpen(false)}
+            />
           </div>
 
           <div className="mt-auto pt-6 shrink-0">
-            <div className="rounded-[24px] border border-slate-200 bg-[linear-gradient(180deg,#fbfdff_0%,#f6fafc_100%)] p-4">
+            <div className="rounded-2xl border border-slate-200 bg-[linear-gradient(180deg,#fbfdff_0%,#f6fafc_100%)] px-4 py-3">
               <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Portal</div>
               <div className="mt-2 text-sm font-semibold text-slate-900">
                 {isAdminMode ? "Administrador" : "Cliente"}
