@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabaseClient";
 
 import PortalShell from "@/app/components/PortalShell";
 import { PageHeader, Card, Badge } from "@/app/components/ui";
+import { MIconBag, MIconTruck, mCardClass } from "@/app/components/mobileUi";
 
 type CartItem = {
   product_id: string;
@@ -648,7 +649,141 @@ export default function ConfirmarPedidoPage() {
       title="Confirmar pedido"
       subtitle={storeName && storeName !== "-" ? `Loja: ${storeName}` : "Revise antes de enviar"}
     >
-      <div className="space-y-6">
+      {/* ===== Celular (layout de app) ===== */}
+      <div className="-mx-4 -my-4 md:hidden">
+        <div className="flex items-center gap-2 border-b border-slate-100 bg-white px-2 py-2">
+          <button type="button" onClick={() => router.push("/pedido")} disabled={sending} aria-label="Voltar"
+            className="grid h-11 w-11 place-items-center rounded-xl text-slate-700 active:bg-slate-100 disabled:opacity-50">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6"><path d="M15 18l-6-6 6-6" /></svg>
+          </button>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[18px] font-bold text-slate-900">Revisar pedido</div>
+            <div className="truncate text-[13px] text-slate-500">{storeName && storeName !== "-" ? `Loja: ${storeName}` : "Confira antes de enviar"}</div>
+          </div>
+        </div>
+
+        <div className={["min-h-[70vh] space-y-3 bg-slate-50 px-4 pt-4", items.length > 0 ? "pb-32" : "pb-6"].join(" ")}>
+          {msg ? (
+            <div className="whitespace-pre-wrap rounded-2xl border border-red-200 bg-red-50 p-4 text-[15px] text-red-700">{msg}</div>
+          ) : null}
+
+          {items.length === 0 ? (
+            <div className={mCardClass + " text-center"}>
+              <div className="text-[15px] text-slate-600">Seu carrinho está vazio.</div>
+              <button type="button" onClick={() => router.push("/pedido")}
+                className="mt-3 h-12 w-full rounded-xl bg-cyan-600 text-[16px] font-bold text-white">
+                Voltar para novo pedido
+              </button>
+            </div>
+          ) : (
+            <>
+              {/* entrega */}
+              <div className={mCardClass}>
+                <div className="px-1 text-[16px] font-bold text-slate-900">Como vai receber?</div>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  {[
+                    { value: "RETIRADA" as const, label: "Retirada", sub: "Sem frete", icon: <MIconBag /> },
+                    { value: "FRETE" as const, label: "Entrega", sub: `Frete ${money(Number(storeFreightFee || 0))}`, icon: <MIconTruck /> },
+                  ].map((o) => {
+                    const active = deliveryMode === o.value;
+                    return (
+                      <button key={o.value} type="button" disabled={sending} onClick={() => applyDeliveryMode(o.value)}
+                        className={[
+                          "flex flex-col items-center gap-1 rounded-2xl border-2 px-2 py-3 transition disabled:opacity-50",
+                          active ? "border-cyan-500 bg-cyan-50 text-cyan-800" : "border-slate-200 bg-white text-slate-700",
+                        ].join(" ")}>
+                        {o.icon}
+                        <span className="text-[16px] font-bold">{o.label}</span>
+                        <span className="text-[13px] text-slate-500">{o.sub}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* itens */}
+              <div className={mCardClass}>
+                <div className="flex items-center justify-between gap-3 px-1">
+                  <div>
+                    <div className="text-[16px] font-bold text-slate-900">Itens ({items.length})</div>
+                    <div className="text-[13px] text-slate-500">{selectedUnitsCount} unidades no total</div>
+                  </div>
+                  <button type="button" onClick={() => router.push("/pedido")} disabled={sending}
+                    className="text-[15px] font-semibold text-cyan-700 disabled:opacity-50">
+                    Editar
+                  </button>
+                </div>
+                <div className="mt-1 divide-y divide-slate-100">
+                  {items.map((it) => {
+                    const line = (Number(it.qty) || 0) * (Number(it.unit_cost) || 0);
+                    return (
+                      <div key={it.product_id} className="flex items-start justify-between gap-3 px-1 py-3">
+                        <div className="min-w-0">
+                          <div className="break-words text-[15px] font-semibold text-slate-900">{it.name}</div>
+                          <div className="text-[13px] text-slate-500">
+                            {it.qty} {it.unit} × {money(Number(it.unit_cost || 0))}
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-[15px] font-bold text-slate-900">{money(line)}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* observações */}
+              <div className={mCardClass}>
+                <div className="px-1 text-[16px] font-bold text-slate-900">Observações <span className="text-[13px] font-normal text-slate-400">(opcional)</span></div>
+                <textarea value={notes} onChange={(e) => setNotes(e.target.value)} disabled={sending} rows={3}
+                  placeholder="Ex.: entregar até sexta-feira; substituir item X se faltar..."
+                  className="mt-2 w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[16px] text-slate-900 outline-none placeholder:text-slate-400 focus:border-cyan-500 focus:bg-white" />
+              </div>
+
+              {/* valores */}
+              <div className={mCardClass}>
+                <div className="px-1 text-[16px] font-bold text-slate-900">Resumo</div>
+                <div className="mt-2 space-y-2 px-1 text-[15px]">
+                  <div className="flex justify-between gap-3"><span className="text-slate-500">Subtotal</span><span className="text-slate-900">{money(itemsTotal)}</span></div>
+                  <div className="flex justify-between gap-3"><span className="text-slate-500">Frete</span><span className="text-slate-900">{money(freightApplied)}</span></div>
+                  <div className="flex justify-between gap-3 border-t border-slate-100 pt-2">
+                    <span className="font-bold text-slate-900">Total</span>
+                    <span className="text-[18px] font-extrabold text-slate-900">{money(grandTotal)}</span>
+                  </div>
+                  {hasCreditPrepago && useCredit && creditToApply > 0 ? (
+                    <>
+                      <div className="flex justify-between gap-3"><span className="text-emerald-700">Crédito pré-pago</span><span className="text-emerald-700">- {money(creditToApply)}</span></div>
+                      <div className="flex justify-between gap-3"><span className="font-semibold text-slate-700">{fullyPaidByCredit ? "Pago com crédito" : "Restante a pagar"}</span><span className="font-bold text-slate-900">{money(fullyPaidByCredit ? creditToApply : baseAfterCredit)}</span></div>
+                    </>
+                  ) : null}
+                </div>
+                {hasCreditPrepago && !useCredit ? (
+                  <div className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-[13px] text-emerald-800">
+                    Você tem {money(creditBalance)} de crédito — dá para usar na próxima etapa.
+                  </div>
+                ) : null}
+              </div>
+            </>
+          )}
+        </div>
+
+        {items.length > 0 ? (
+          <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] text-slate-500">{selectedItemsCount} {selectedItemsCount === 1 ? "item" : "itens"} · total</div>
+                <div className="truncate text-[20px] font-extrabold text-slate-900">{money(grandTotal)}</div>
+              </div>
+              <button type="button" onClick={() => setShowPaymentModal(true)} disabled={sending || items.length === 0}
+                className="h-[50px] shrink-0 rounded-xl bg-cyan-600 px-6 text-[17px] font-bold text-white shadow-[0_8px_20px_rgba(8,145,178,0.30)] disabled:opacity-50">
+                {sending ? (payingWithCard ? "Criando cobrança..." : "Enviando...") : "Ir para pagamento"}
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {/* ===== Computador (layout original) ===== */}
+      <div className="hidden space-y-6 md:block">
         <PageHeader
           title="Confirmar pedido"
           subtitle={`Usuário: ${userEmail} • Loja: ${storeName}`}
