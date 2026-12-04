@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { PageHeader, Card, Select, Badge, Input, StatCard } from "@/app/components/ui";
 import { installmentDue, loadInstallments, summarizePlan, type Installment } from "@/lib/installments";
 import { RelatorioFinanceiro } from "./RelatorioFinanceiro";
+import { orderCode } from "@/app/adm/pedidos/MobileOrders";
 
 type StoreRow = { id: string; name: string | null };
 
@@ -309,6 +310,39 @@ function AlertPanel({ tone, title, value, subtitle }: { tone: "red" | "yellow" |
   );
 }
 
+function MField({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block min-w-0">
+      <span className="mb-1.5 block truncate text-[12px] font-semibold uppercase tracking-wide text-slate-500">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function MSheet({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; footer?: React.ReactNode }) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end bg-slate-950/40 md:hidden" onClick={onClose}>
+      <div className="flex max-h-[90vh] w-full flex-col rounded-t-3xl bg-white" onClick={(e) => e.stopPropagation()}>
+        <div className="shrink-0 px-5 pt-3">
+          <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200" />
+          <div className="mb-3 flex items-center justify-between">
+            <div className="text-[18px] font-bold text-slate-900">{title}</div>
+            <button type="button" onClick={onClose} className="text-[15px] font-medium text-slate-500">Fechar</button>
+          </div>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">{children}</div>
+        {footer ? <div className="shrink-0 border-t border-slate-100 px-5 pb-[calc(14px+env(safe-area-inset-bottom))] pt-3">{footer}</div> : null}
+      </div>
+    </div>
+  );
+}
+
+function MPill({ tone, children }: { tone: "green" | "red" | "amber" | "blue" | "slate"; children: React.ReactNode }) {
+  const t = { green: "bg-green-50 text-green-700", red: "bg-red-50 text-red-600", amber: "bg-amber-50 text-amber-700", blue: "bg-sky-50 text-cyan-700", slate: "bg-slate-100 text-slate-600" }[tone];
+  return <span className={`inline-flex items-center rounded-lg px-2.5 py-1 text-[13px] font-semibold ${t}`}>{children}</span>;
+}
+
 // Tabela com scroll horizontal no TOPO, scroll vertical fixo e paginação
 function ParcelasInfo({ r }: { r: RowUi }) {
   if (!r.parcelas) return null;
@@ -319,7 +353,8 @@ function ParcelasInfo({ r }: { r: RowUi }) {
   );
 }
 
-function FinanceTable({ rows, onRowClick, viewMode, page, onPageChange, editingPaymentId, setEditingPaymentId, savingPaymentId, updatePaymentMethod, editingDueDateId, setEditingDueDateId, savingDueDateId, updateDueDate }: {
+function FinanceTable({ only, rows, onRowClick, viewMode, page, onPageChange, editingPaymentId, setEditingPaymentId, savingPaymentId, updatePaymentMethod, editingDueDateId, setEditingDueDateId, savingDueDateId, updateDueDate }: {
+  only?: "mobile" | "desktop";
   rows: RowUi[];
   onRowClick: (id: string) => void;
   viewMode: "compact" | "full";
@@ -372,134 +407,98 @@ function FinanceTable({ rows, onRowClick, viewMode, page, onPageChange, editingP
 
   return (
     <div className="space-y-0">
-      {/* MOBILE: cards empilhados */}
-      <div className="block md:hidden space-y-3">
+      {/* MOBILE: cards no estilo app */}
+      {only !== "desktop" ? (
+      <div className="block md:hidden space-y-4">
         {paged.map((r) => {
-          const dueBadge = !r.due_date
-            ? <Badge tone="neutral">Sem venc.</Badge>
-            : r.is_overdue ? <Badge tone="red">Vencido</Badge>
-            : r.is_due_soon ? <Badge tone="yellow">A vencer</Badge>
-            : <Badge tone="green">OK</Badge>;
-
+          const dueTone = !r.due_date ? "slate" : r.is_overdue ? "red" : r.is_due_soon ? "amber" : "green";
+          const dueText = !r.due_date ? "Sem vencimento" : r.is_overdue ? "Vencido" : r.is_due_soon ? "A vencer" : "No prazo";
           return (
             <div key={r.id} onClick={() => onRowClick(r.id)}
-              className="cursor-pointer rounded-[22px] border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300 hover:shadow-md">
-              {/* Cabeçalho do card */}
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="font-semibold text-slate-900 text-sm">{r.store_name}</div>
-                  <div className="mt-0.5 font-mono text-xs text-slate-500">{r.id.slice(0, 8)}</div>
-                </div>
-                <Badge tone={r.is_paid ? "green" : "red"}>{r.is_paid ? "Pago" : "Em aberto"}</Badge>
-              </div>
-
-              {/* Linha divisória */}
-              <div className="my-3 h-px bg-slate-100" />
-
-              {/* Informações em grid 2 colunas */}
-              <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
-                <div>
-                  <div className="text-xs text-slate-500">Status</div>
-                  <div className="mt-0.5"><Badge tone={statusTone(r.status) as any}>{r.status}</Badge></div>
-                </div>
-                <div>
-                  <div className="text-xs text-slate-500">Operação</div>
-                  <div className="mt-0.5"><Badge tone="neutral">{logisticLabel(r.logistic_status)}</Badge></div>
-                </div>
-                <div>
-                  <div className="text-xs text-slate-500">Forma pgto.</div>
-                  <div className="mt-0.5">
-                    {editingPaymentId === r.id ? (
-                      <select autoFocus disabled={savingPaymentId === r.id}
-                        defaultValue={r.payment_method ?? ""}
-                        onBlur={() => setEditingPaymentId(null)}
-                        onChange={(e) => updatePaymentMethod(r.id, e.target.value)}
-                        className="text-xs border border-slate-300 rounded px-1.5 py-0.5 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500">
-                        <option value="">—</option>
-                        <option value="PIX">PIX</option>
-                        <option value="CARTAO">CARTAO</option>
-                        <option value="BOLETO">BOLETO</option>
-                      </select>
-                    ) : (
-                      <button onClick={(e) => { e.stopPropagation(); setEditingPaymentId(r.id); }} title="Clique para editar" className="cursor-pointer">
-                        <Badge tone={payMethodTone(r.payment_method)}>{r.payment_method || "—"}</Badge>
-                      </button>
-                    )}
+              className="cursor-pointer rounded-[22px] border border-slate-100 bg-white p-4 shadow-[0_4px_18px_rgba(15,23,42,0.06)] transition active:scale-[0.995]">
+              <div className="flex items-start gap-3 px-1">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[18px] font-extrabold uppercase tracking-[-0.01em] text-slate-900">{r.store_name}</div>
+                  <div className="mt-1 text-[14px] text-slate-500">
+                    {orderCode(r.id)} <span className="mx-1">•</span> {r.created_at ? new Date(r.created_at).toLocaleDateString("pt-BR") : "—"}
                   </div>
                 </div>
-                <div>
-                  <div className="text-xs text-slate-500">Plataforma</div>
-                  <div className="mt-0.5"><Badge tone={gatewayTone(r.gateway)}>{gatewayLabel(r.gateway)}</Badge></div>
-                </div>
-                <div>
-                  <div className="text-xs text-slate-500">Vencimento</div>
-                  <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
-                    {editingDueDateId === r.id ? (
-                      <input
-                        type="date"
-                        autoFocus
-                        disabled={savingDueDateId === r.id}
-                        defaultValue={r.due_date ?? ""}
-                        onBlur={(e) => { updateDueDate(r.id, e.target.value); }}
-                        onClick={(e) => e.stopPropagation()}
-                        className="text-xs border border-slate-300 rounded px-1.5 py-0.5 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      />
-                    ) : (
-                      <button onClick={(e) => { e.stopPropagation(); setEditingDueDateId(r.id); }} title="Clique para editar" className="cursor-pointer flex items-center gap-1.5 flex-wrap">
-                        <span className="text-slate-800 text-xs">{fmtYMDToBR(r.due_date)}</span>
-                        {dueBadge}
-                      </button>
-                    )}
-                  </div>
-                  {!r.is_paid && r.encargos > 0 ? <div className="text-xs text-slate-500">+{money(r.encargos)} encargos</div> : null}
-                </div>
-                <div>
-                  <div className="text-xs text-slate-500">Entregue em</div>
-                  <div className="mt-0.5 text-xs text-slate-700">{r.delivery_finished_at ? fmtBR(r.delivery_finished_at) : "—"}</div>
+                <div className="shrink-0 text-right">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">A pagar</div>
+                  <div className={["text-[19px] font-bold", r.is_paid ? "text-emerald-700" : "text-slate-900"].join(" ")}>{money(r.a_pagar_exib)}</div>
+                  <ParcelasInfo r={r} />
                 </div>
               </div>
 
-              {/* Linha divisória */}
-              <div className="my-3 h-px bg-slate-100" />
-
-              {/* Valores */}
-              <div className="grid grid-cols-3 gap-2">
-                <div className="rounded-[14px] bg-slate-50 p-2.5 text-center">
-                  <div className="text-xs text-slate-500">Total</div>
-                  <div className="mt-1 text-sm font-semibold text-slate-900">{money(r.total)}</div>
-                </div>
-                <div className="rounded-[14px] bg-slate-50 p-2.5 text-center">
-                  <div className="text-xs text-slate-500">Crédito</div>
-                  <div className="mt-1 text-sm font-semibold text-slate-700">- {money(r.credit_applied)}</div>
-                </div>
-                <div className={["rounded-[14px] p-2.5 text-center", r.is_paid ? "bg-emerald-50" : "bg-red-50"].join(" ")}>
-                  <div className="text-xs text-slate-500">A pagar</div>
-                  <div className={["mt-1 text-sm font-semibold", r.is_paid ? "text-emerald-700" : "text-red-700"].join(" ")}>{money(r.a_pagar_exib)}<ParcelasInfo r={r} /></div>
-                </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2 px-1">
+                <MPill tone={r.is_paid ? "green" : "red"}>{r.is_paid ? "Pago" : "Em aberto"}</MPill>
+                {!r.is_paid ? <MPill tone={dueTone}>{dueText}</MPill> : null}
+                <span onClick={(e) => e.stopPropagation()}>
+                  {editingPaymentId === r.id ? (
+                    <select autoFocus disabled={savingPaymentId === r.id}
+                      defaultValue={r.payment_method ?? ""}
+                      onBlur={() => setEditingPaymentId(null)}
+                      onChange={(e) => updatePaymentMethod(r.id, e.target.value)}
+                      className="h-9 rounded-lg border border-cyan-500 bg-white px-2 text-slate-900">
+                      <option value="">—</option>
+                      <option value="PIX">PIX</option>
+                      <option value="CARTAO">CARTAO</option>
+                      <option value="BOLETO">BOLETO</option>
+                    </select>
+                  ) : (
+                    <button type="button" onClick={() => setEditingPaymentId(r.id)} title="Toque para editar">
+                      <MPill tone="blue">{r.payment_method === "PIX" ? "Pix" : r.payment_method === "CARTAO" ? "Cartão" : r.payment_method === "BOLETO" ? "Boleto" : "Forma —"} ✎</MPill>
+                    </button>
+                  )}
+                </span>
+                {r.gateway ? <MPill tone="slate">{gatewayLabel(r.gateway)}</MPill> : null}
               </div>
 
-              {r.is_paid ? (
-                <div className="mt-2 text-xs text-slate-500 text-center">Pago em: {fmtBR(r.paid_at)}</div>
-              ) : null}
+              <div className="mt-3 space-y-2 rounded-xl bg-slate-50 px-3 py-3 text-[14px]">
+                <div className="flex items-center justify-between gap-3" onClick={(e) => e.stopPropagation()}>
+                  <span className="text-slate-500">Vencimento</span>
+                  {editingDueDateId === r.id ? (
+                    <input
+                      type="date"
+                      autoFocus
+                      disabled={savingDueDateId === r.id}
+                      defaultValue={r.due_date ?? ""}
+                      onBlur={(e) => { updateDueDate(r.id, e.target.value); }}
+                      className="h-9 rounded-lg border border-cyan-500 bg-white px-2 text-slate-900"
+                    />
+                  ) : (
+                    <button type="button" onClick={() => setEditingDueDateId(r.id)} title="Toque para editar" className="text-right font-semibold text-slate-900">
+                      {fmtYMDToBR(r.due_date)} <span className="text-cyan-700">✎</span>
+                      {!r.is_paid && r.encargos > 0 ? <span className="block text-[12px] font-normal text-red-600">+{money(r.encargos)} encargos ({r.days_late}d)</span> : null}
+                    </button>
+                  )}
+                </div>
+                <div className="flex justify-between gap-3"><span className="text-slate-500">Total</span><span className="font-semibold text-slate-900">{money(r.total)}</span></div>
+                {r.credit_applied > 0 ? (
+                  <div className="flex justify-between gap-3"><span className="text-slate-500">Crédito abatido</span><span className="font-semibold text-slate-900">- {money(r.credit_applied)}</span></div>
+                ) : null}
+                <div className="flex justify-between gap-3"><span className="text-slate-500">Operação</span><span className="font-semibold text-slate-900">{logisticLabel(r.logistic_status)}{r.delivery_finished_at ? ` • ${new Date(r.delivery_finished_at).toLocaleDateString("pt-BR")}` : ""}</span></div>
+                {r.is_paid ? (
+                  <div className="flex justify-between gap-3"><span className="text-slate-500">Pago em</span><span className="font-semibold text-slate-900">{fmtBR(r.paid_at)}</span></div>
+                ) : null}
+              </div>
             </div>
           );
         })}
 
         {/* Paginação mobile */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-slate-200 bg-slate-50 px-4 py-3">
-          <div className="text-sm text-slate-600">
-            <b>{rows.length}</b> registro(s) • Pág. <b>{page}</b>/<b>{Math.ceil(rows.length / PAGE_SIZE)}</b>
-          </div>
-          <div className="flex items-center gap-2">
-            <button onClick={() => onPageChange(Math.max(1, page - 1))} disabled={page === 1}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[12px] border border-slate-200 bg-white text-sm font-semibold text-slate-700 disabled:opacity-40">‹</button>
-            <button onClick={() => onPageChange(Math.min(Math.ceil(rows.length / PAGE_SIZE), page + 1))} disabled={page >= Math.ceil(rows.length / PAGE_SIZE)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[12px] border border-slate-200 bg-white text-sm font-semibold text-slate-700 disabled:opacity-40">›</button>
-          </div>
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <button onClick={() => onPageChange(Math.max(1, page - 1))} disabled={page === 1}
+            className="h-12 flex-1 rounded-xl border border-slate-200 bg-white text-[15px] font-semibold text-slate-700 disabled:opacity-40">‹ Anterior</button>
+          <div className="shrink-0 text-[14px] text-slate-500">{page} de {Math.max(1, Math.ceil(rows.length / PAGE_SIZE))}</div>
+          <button onClick={() => onPageChange(Math.min(Math.ceil(rows.length / PAGE_SIZE), page + 1))} disabled={page >= Math.ceil(rows.length / PAGE_SIZE)}
+            className="h-12 flex-1 rounded-xl border border-slate-200 bg-white text-[15px] font-semibold text-slate-700 disabled:opacity-40">Próxima ›</button>
         </div>
       </div>
+      ) : null}
 
       {/* DESKTOP: tabela com scroll (escondida no mobile) */}
+      {only !== "mobile" ? (
       <div className="hidden md:block space-y-0">
       {/* Barra de scroll horizontal no TOPO — sincronizada com a tabela */}
       <div ref={topScrollRef} onScroll={onTopScroll}
@@ -684,7 +683,8 @@ function FinanceTable({ rows, onRowClick, viewMode, page, onPageChange, editingP
             className="inline-flex h-9 w-9 items-center justify-center rounded-[12px] border border-slate-200 bg-white text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40">»</button>
         </div>
       </div>
-      </div>{/* end hidden md:block desktop wrapper */}
+      </div>
+      ) : null}{/* end hidden md:block desktop wrapper */}
     </div>
   );
 }
@@ -750,6 +750,11 @@ export default function AdmFinanceiroPage() {
   const [savingPaymentId, setSavingPaymentId] = useState<string | null>(null);
   const [editingDueDateId, setEditingDueDateId] = useState<string | null>(null);
   const [savingDueDateId, setSavingDueDateId] = useState<string | null>(null);
+  // só do layout de celular (abrir/fechar painéis)
+  const [mFilterOpen, setMFilterOpen] = useState(false);
+  const [mSettingsOpen, setMSettingsOpen] = useState(false);
+  const [mStoresOpen, setMStoresOpen] = useState(false);
+  const [mResumoOpen, setMResumoOpen] = useState(false);
 
   async function updateDueDate(orderId: string, date: string) {
     if (rows.some((r) => r.id === orderId && r.parcelas)) {
@@ -1097,8 +1102,220 @@ export default function AdmFinanceiroPage() {
 
   const filtrosAtivos = activeFilterCount({ storeSelected, searchTerm, paidFilter, statusFilter, logisticFilter, deliveryFilter, dateFrom, dateTo, payMethodFilter, gatewayFilter, dueFilter, dueFrom, dueTo, paidFrom, paidTo, amountMin, amountMax, withCreditFilter, sortBy });
 
+  const mInput = "h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-slate-900 outline-none focus:border-cyan-500";
+  const mSelect = (label: string, value: string, onChange: (v: string) => void, options: { value: string; label: string }[]) => (
+    <MField label={label}>
+      <select className={mInput} value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </MField>
+  );
+  const mDate = (label: string, value: string, onChange: (v: string) => void) => (
+    <MField label={label}><input type="date" className={mInput} value={value} onChange={(e) => onChange(e.target.value)} /></MField>
+  );
+  const mChip = (label: string, run: () => void) => (
+    <button type="button" onClick={run} className="shrink-0 rounded-full border border-slate-200 bg-white px-4 py-2 text-[14px] font-semibold text-slate-700 active:bg-slate-100">{label}</button>
+  );
+
   return (
-    <div className="space-y-6">
+    <>
+    {/* ===================== CELULAR ===================== */}
+    <div className="-mx-4 -my-4 md:hidden">
+      <div className="px-4 pt-4">
+        {msg ? <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[15px] text-red-700">{msg}</div> : null}
+
+        {/* resumo */}
+        <div className="rounded-2xl bg-slate-100/70 p-4">
+          <div className="text-[14px] text-slate-600">Em aberto</div>
+          <div className="mt-1 text-[30px] font-bold leading-none tracking-[-0.02em] text-slate-900">{money(resumo.totalAberto)}</div>
+          <div className="mt-4 grid grid-cols-2 border-t border-slate-200 pt-3">
+            <div className="pr-3">
+              <div className="text-[14px] text-slate-600">Vencidos</div>
+              <div className={["mt-0.5 text-[24px] font-bold leading-tight", resumo.qtdVencidos ? "text-red-600" : "text-slate-900"].join(" ")}>{resumo.qtdVencidos}</div>
+              <div className="text-[13px] text-slate-500">{money(resumo.valorVencido)}</div>
+            </div>
+            <div className="border-l border-slate-200 pl-4">
+              <div className="text-[14px] text-slate-600">A vencer (3 dias)</div>
+              <div className={["mt-0.5 text-[24px] font-bold leading-tight", resumo.qtdAVencer ? "text-amber-600" : "text-slate-900"].join(" ")}>{resumo.qtdAVencer}</div>
+              <div className="text-[13px] text-slate-500">{money(resumo.valorAVencer)}</div>
+            </div>
+          </div>
+        </div>
+
+        {/* busca + filtros */}
+        <form className="mt-5 flex gap-3" onSubmit={(e) => { e.preventDefault(); onApply(); }}>
+          <label className="flex h-[52px] flex-1 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 text-slate-500 focus-within:border-cyan-500">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" className="h-6 w-6 shrink-0"><circle cx="11" cy="11" r="7" /><path d="M20.5 20.5l-4.5-4.5" /></svg>
+            <input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Buscar pedido ou loja" enterKeyHint="search"
+              className="min-w-0 flex-1 bg-transparent text-slate-900 outline-none placeholder:text-slate-400" />
+          </label>
+          <button type="button" onClick={() => setMFilterOpen(true)} title="Filtros"
+            className={["relative grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border shadow-sm", filtrosAtivos ? "border-cyan-600 bg-cyan-50 text-cyan-700" : "border-slate-200 bg-white text-cyan-700"].join(" ")}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" className="h-6 w-6"><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="9" cy="6" r="2" fill="white" /><circle cx="15" cy="12" r="2" fill="white" /><circle cx="9" cy="18" r="2" fill="white" /></svg>
+            {filtrosAtivos ? <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-cyan-600 px-1 text-[11px] font-bold text-white">{filtrosAtivos}</span> : null}
+          </button>
+        </form>
+
+        {/* ações */}
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <button type="button" onClick={() => setShowRelatorio(true)} disabled={loading || rows.length === 0}
+            className="h-11 rounded-xl bg-slate-900 text-[14px] font-semibold text-white disabled:opacity-40">Relatório</button>
+          <button type="button" onClick={() => setMSettingsOpen(true)}
+            className="h-11 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700">Cobrança</button>
+          <button type="button" onClick={onApply} disabled={loading}
+            className="h-11 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 disabled:opacity-40">{loading ? "..." : "Recarregar"}</button>
+        </div>
+
+        {windowActive ? (
+          <div className="mt-3 text-[13px] leading-5 text-slate-500">
+            Mostrando os últimos {RECENT_PAID_DAYS} dias + todos em aberto. Para o histórico completo, use “Criado de” nos filtros.
+          </div>
+        ) : null}
+
+        {/* resumo financeiro completo */}
+        <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200">
+          <button type="button" onClick={() => setMResumoOpen((v) => !v)} className="flex w-full items-center justify-between px-4 py-4 text-left">
+            <span>
+              <span className="block text-[17px] font-bold text-slate-900">Resumo financeiro</span>
+              <span className="block text-[14px] text-slate-500">Total {money(resumo.totalTotal)} • Pago {money(resumo.totalPago)}</span>
+            </span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" className={["h-6 w-6 text-slate-600 transition-transform", mResumoOpen ? "rotate-180" : ""].join(" ")}><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+          {mResumoOpen ? (
+            <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-3">
+              {[
+                ["Mercadoria", money(resumo.totalMercadoria)],
+                ["Frete", money(resumo.totalFrete)],
+                ["Total", money(resumo.totalTotal)],
+                ["Crédito abatido", `- ${money(resumo.totalCredito)}`],
+                ["A pagar (exibido)", money(resumo.totalApagar)],
+                ["Pago", money(resumo.totalPago)],
+                ["Em aberto", money(resumo.totalAberto)],
+                ["Qtd. vencidos", String(resumo.qtdVencidos)],
+                ["Qtd. a vencer", String(resumo.qtdAVencer)],
+                ["Valor vencido", money(resumo.valorVencido)],
+              ].map(([l, v]) => (
+                <div key={l} className="rounded-xl bg-slate-50 px-3 py-2.5">
+                  <div className="text-[12px] text-slate-500">{l}</div>
+                  <div className="mt-0.5 text-[16px] font-bold text-slate-900">{v}</div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      {/* lista */}
+      <div className="mt-4 min-h-[40vh] bg-slate-50 px-4 pb-6 pt-5">
+        <div className="mb-4 flex items-center justify-between">
+          <div className="text-[17px] font-bold text-slate-900">{rows.length} {rows.length === 1 ? "pedido" : "pedidos"}</div>
+          {filtrosAtivos ? (
+            <button type="button" onClick={() => setMFilterOpen(true)} className="text-[15px] font-medium text-cyan-700">{filtrosAtivos} filtro(s) ativo(s)</button>
+          ) : null}
+        </div>
+        {loading ? (
+          <div className="py-10 text-center text-slate-500">Carregando…</div>
+        ) : rows.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-10 text-center text-slate-500">Nenhum dado encontrado com os filtros atuais.</div>
+        ) : (
+          <FinanceTable only="mobile" rows={rows} onRowClick={(id) => router.push(`/adm/pedidos/${id}`)} viewMode={viewMode} page={page} onPageChange={setPage} editingPaymentId={editingPaymentId} setEditingPaymentId={setEditingPaymentId} savingPaymentId={savingPaymentId} updatePaymentMethod={updatePaymentMethod} editingDueDateId={editingDueDateId} setEditingDueDateId={setEditingDueDateId} savingDueDateId={savingDueDateId} updateDueDate={updateDueDate} />
+        )}
+      </div>
+
+      {/* painel: filtros */}
+      <MSheet open={mFilterOpen} onClose={() => setMFilterOpen(false)} title="Filtros"
+        footer={
+          <div className="grid grid-cols-2 gap-3">
+            <button type="button" onClick={resetAllFilters} disabled={loading} className="h-12 rounded-xl border border-slate-200 font-semibold text-slate-700">Limpar</button>
+            <button type="button" onClick={() => { setMFilterOpen(false); onApply(); }} disabled={loading} className="h-12 rounded-xl bg-cyan-600 font-semibold text-white">{loading ? "Aplicando..." : "Aplicar filtros"}</button>
+          </div>
+        }>
+        <div className="-mx-5 mb-4 flex gap-2 overflow-x-auto px-5 pb-1">
+          {mChip("Criados hoje", () => { const h = ymdToday(); setDateFrom(h); setDateTo(h); })}
+          {mChip("Últimos 7 dias", () => { setDateFrom(addDaysYMD(-7)); setDateTo(ymdToday()); })}
+          {mChip("Últimos 30 dias", () => { setDateFrom(addDaysYMD(-30)); setDateTo(ymdToday()); })}
+          {mChip("Pagos hoje", () => { const h = ymdToday(); setPaidFrom(h); setPaidTo(h); setPaidFilter("paid"); })}
+          {mChip("Pagos 7 dias", () => { setPaidFrom(addDaysYMD(-7)); setPaidTo(ymdToday()); setPaidFilter("paid"); })}
+          {mChip("Em aberto vencidos", () => { setDueFilter("overdue"); setPaidFilter("unpaid"); })}
+          {mChip("A vencer", () => { setDueFilter("due_soon"); setPaidFilter("unpaid"); })}
+          {mChip("Somente pagos", () => setPaidFilter("paid"))}
+          {mChip("Somente em aberto", () => setPaidFilter("unpaid"))}
+        </div>
+
+        <div className="space-y-4">
+          <MField label="Lojas">
+            <button type="button" onClick={() => setMStoresOpen((v) => !v)} className={mInput + " flex items-center justify-between text-left"}>
+              <span className="truncate">{storeButtonLabel()}</span><span className="text-slate-400">{mStoresOpen ? "▲" : "▼"}</span>
+            </button>
+          </MField>
+          {mStoresOpen ? (
+            <div className="rounded-xl border border-slate-200 p-3">
+              <input value={storeSearch} onChange={(e) => setStoreSearch(e.target.value)} placeholder="Buscar loja..." className={mInput} />
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button type="button" onClick={clearStores} className="h-10 rounded-lg border border-slate-200 text-[14px] font-semibold text-slate-700">Todas</button>
+                <button type="button" onClick={() => selectOnlyVisible(storeFilteredList)} disabled={storeFilteredList.length === 0} className="h-10 rounded-lg border border-slate-200 text-[14px] font-semibold text-slate-700 disabled:opacity-40">Selecionar filtradas</button>
+              </div>
+              <div className="mt-2 max-h-60 divide-y divide-slate-100 overflow-auto">
+                {storeFilteredList.length === 0 ? <div className="p-3 text-slate-500">Nenhuma loja encontrada.</div> : storeFilteredList.map((st) => (
+                  <label key={st.id} className="flex items-center gap-3 px-1 py-2.5">
+                    <input type="checkbox" className="h-5 w-5" checked={storeSelected.includes(st.id)} onChange={() => toggleStore(st.id)} />
+                    <span className="truncate text-[15px] text-slate-900">{st.name ?? st.id}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-2 gap-3">
+            {mSelect("Situação", paidFilter, setPaidFilter, [{ value: "all", label: "Todos" }, { value: "paid", label: "Somente pagos" }, { value: "unpaid", label: "Somente em aberto" }])}
+            {mSelect("Vencimento", dueFilter, setDueFilter, [{ value: "all", label: "Todos" }, { value: "overdue", label: "Vencidos" }, { value: "due_soon", label: "A vencer (3 dias)" }, { value: "today", label: "Vence hoje" }, { value: "future", label: "Vence depois" }, { value: "with_due", label: "Com vencimento" }, { value: "no_due", label: "Sem vencimento" }])}
+            {mSelect("Forma de pagamento", payMethodFilter, setPayMethodFilter, [{ value: "all", label: "Todas" }, { value: "PIX", label: "PIX" }, { value: "CARTAO", label: "Cartão" }, { value: "BOLETO", label: "Boleto" }])}
+            {mSelect("Plataforma", gatewayFilter, setGatewayFilter, [{ value: "all", label: "Todas" }, { value: "SANTANDER", label: "Santander" }, { value: "ASAAS", label: "Asaas" }, { value: "MP", label: "Mercado Pago" }, { value: "none", label: "Sem registro" }])}
+            {mSelect("Status do pedido", statusFilter, setStatusFilter, [{ value: "all", label: "Todos" }, { value: "submitted", label: "Submitted" }, { value: "approved", label: "Approved" }, { value: "rejected", label: "Rejected" }])}
+            {mSelect("Status logístico", logisticFilter, setLogisticFilter, [{ value: "all", label: "Todos" }, { value: "RECEBIDO", label: "Recebido" }, { value: "EM_SEPARACAO", label: "Em separação" }, { value: "SAIU_PARA_ENTREGA", label: "Saiu para entrega" }, { value: "ENTREGUE", label: "Entregue" }])}
+            {mSelect("Entrega", deliveryFilter, setDeliveryFilter, [{ value: "all", label: "Todas" }, { value: "FRETE", label: "Frete" }, { value: "RETIRADA", label: "Retirada" }])}
+            {mSelect("Usou crédito?", withCreditFilter, setWithCreditFilter, [{ value: "all", label: "Todos" }, { value: "yes", label: "Com crédito" }, { value: "no", label: "Sem crédito" }])}
+          </div>
+          {mSelect("Ordenar por", sortBy, setSortBy, [{ value: "created_desc", label: "Criação (mais recente)" }, { value: "created_asc", label: "Criação (mais antiga)" }, { value: "due_asc", label: "Vencimento (mais próximo)" }, { value: "due_desc", label: "Vencimento (mais distante)" }, { value: "paid_desc", label: "Pagamento (mais recente)" }, { value: "paid_asc", label: "Pagamento (mais antigo)" }, { value: "amount_desc", label: "A pagar (maior)" }, { value: "amount_asc", label: "A pagar (menor)" }, { value: "store_asc", label: "Loja (A-Z)" }, { value: "store_desc", label: "Loja (Z-A)" }])}
+          <div className="grid grid-cols-2 gap-3">
+            {mDate("Criado de", dateFrom, setDateFrom)}
+            {mDate("Criado até", dateTo, setDateTo)}
+            {mDate("Vencimento de", dueFrom, setDueFrom)}
+            {mDate("Vencimento até", dueTo, setDueTo)}
+            {mDate("Pago de", paidFrom, setPaidFrom)}
+            {mDate("Pago até", paidTo, setPaidTo)}
+            <MField label="A pagar mín."><input inputMode="decimal" className={mInput} value={amountMin} onChange={(e) => setAmountMin(e.target.value)} placeholder="Ex.: 100" /></MField>
+            <MField label="A pagar máx."><input inputMode="decimal" className={mInput} value={amountMax} onChange={(e) => setAmountMax(e.target.value)} placeholder="Ex.: 5000" /></MField>
+          </div>
+        </div>
+      </MSheet>
+
+      {/* painel: configurações de cobrança */}
+      <MSheet open={mSettingsOpen} onClose={() => setMSettingsOpen(false)} title="Configurações de cobrança"
+        footer={
+          <div className="grid grid-cols-2 gap-3">
+            <button type="button" onClick={loadFinanceSettings} disabled={settingsLoading || settingsSaving} className="h-12 rounded-xl border border-slate-200 font-semibold text-slate-700 disabled:opacity-40">{settingsLoading ? "Carregando..." : "Recarregar"}</button>
+            <button type="button" onClick={saveFinanceSettings} disabled={settingsLoading || settingsSaving} className="h-12 rounded-xl bg-cyan-600 font-semibold text-white disabled:opacity-40">{settingsSaving ? "Salvando..." : "Salvar"}</button>
+          </div>
+        }>
+        <div className="space-y-4">
+          {mSelect("Provedor PIX ativo", pixProvider, (v) => setPixProvider(normalizeProvider(String(v))), [{ value: "MP", label: "Mercado Pago (MP)" }, { value: "ASAAS", label: "Asaas" }, { value: "SANTANDER", label: "Santander" }])}
+          {mSelect("Aplicar multa/juros?", applyLateCharges ? "true" : "false", (v) => setApplyLateCharges(v === "true"), [{ value: "true", label: "Sim" }, { value: "false", label: "Não" }])}
+          <div className="grid grid-cols-2 gap-3">
+            <MField label="Multa (% uma vez)"><input inputMode="decimal" className={mInput} value={lateFeePercent} onChange={(e) => setLateFeePercent(e.target.value)} placeholder="Ex.: 2" /></MField>
+            <MField label="Juros (% ao dia)"><input inputMode="decimal" className={mInput} value={dailyInterestPercent} onChange={(e) => setDailyInterestPercent(e.target.value)} placeholder="Ex.: 0,033" /></MField>
+          </div>
+          <div className="space-y-1.5 rounded-xl bg-slate-50 p-4 text-[13px] leading-5 text-slate-600">
+            <div><b>Provedor PIX ativo:</b> define qual integração será usada nos próximos QR Codes do portal do cliente.</div>
+            <div><b>Cálculo:</b> multa = A pagar × % uma vez • juros = A pagar × % × dias em atraso.</div>
+            <div><b>Pago:</b> quando existir valor pago registrado, mostra o valor efetivamente pago.</div>
+          </div>
+        </div>
+      </MSheet>
+    </div>
+
+    {/* ===================== COMPUTADOR (sem mudanças) ===================== */}
+    <div className="hidden space-y-6 md:block">
       <PageHeader
         title="Financeiro"
         subtitle="Visão administrativa de cobranças, pagamentos, vencimentos e crédito."
@@ -1286,9 +1503,10 @@ export default function AdmFinanceiroPage() {
             Nenhum dado encontrado com os filtros atuais.
           </div>
         ) : (
-          <FinanceTable rows={rows} onRowClick={(id) => router.push(`/adm/pedidos/${id}`)} viewMode={viewMode} page={page} onPageChange={setPage} editingPaymentId={editingPaymentId} setEditingPaymentId={setEditingPaymentId} savingPaymentId={savingPaymentId} updatePaymentMethod={updatePaymentMethod} editingDueDateId={editingDueDateId} setEditingDueDateId={setEditingDueDateId} savingDueDateId={savingDueDateId} updateDueDate={updateDueDate} />
+          <FinanceTable only="desktop" rows={rows} onRowClick={(id) => router.push(`/adm/pedidos/${id}`)} viewMode={viewMode} page={page} onPageChange={setPage} editingPaymentId={editingPaymentId} setEditingPaymentId={setEditingPaymentId} savingPaymentId={savingPaymentId} updatePaymentMethod={updatePaymentMethod} editingDueDateId={editingDueDateId} setEditingDueDateId={setEditingDueDateId} savingDueDateId={savingDueDateId} updateDueDate={updateDueDate} />
         )}
       </SectionBlock>
+    </div>
 
       {showRelatorio && (
         <RelatorioFinanceiro
@@ -1297,6 +1515,6 @@ export default function AdmFinanceiroPage() {
           filtroLabel={`Filtro ativo — ${rows.length} pedido(s)`}
         />
       )}
-    </div>
+    </>
   );
 }
