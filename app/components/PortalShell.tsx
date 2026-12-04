@@ -3,7 +3,8 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import BrandMark from "./BrandMark";
-import SideMenu from "./SideMenu";
+import Link from "next/link";
+import SideMenu, { pageTitleFor } from "./SideMenu";
 import WhatsNewModal from "./WhatsNewModal";
 import { supabase } from "@/lib/supabaseClient";
 import {
@@ -50,6 +51,30 @@ function LogoutIcon() {
       <path d="M15 3h3a2 2 0 012 2v14a2 2 0 01-2 2h-3" strokeLinecap="round" />
       <path d="M10 17l5-5-5-5" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M15 12H3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+type TabIconName = "home" | "orders" | "chart" | "more";
+
+function TabIcon({ name }: { name: TabIconName }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="h-[26px] w-[26px]" aria-hidden>
+      {name === "home" ? <path d="M4 10.5L12 4l8 6.5V20a1 1 0 01-1 1h-4.5v-6h-5v6H5a1 1 0 01-1-1z" /> : null}
+      {name === "orders" ? (
+        <>
+          <path d="M12 3l8.5 4.5v9L12 21l-8.5-4.5v-9z" />
+          <path d="M3.5 7.5L12 12l8.5-4.5M12 12v9M7.8 5.3l8.5 4.5" />
+        </>
+      ) : null}
+      {name === "chart" ? <path d="M5 20V13M10 20V9M15 20V5M20 20V11M3 20.5h18" /> : null}
+      {name === "more" ? (
+        <>
+          <circle cx="5" cy="12" r="1.4" fill="currentColor" />
+          <circle cx="12" cy="12" r="1.4" fill="currentColor" />
+          <circle cx="19" cy="12" r="1.4" fill="currentColor" />
+        </>
+      ) : null}
     </svg>
   );
 }
@@ -320,10 +345,24 @@ export default function PortalShell({
     router.refresh();
   }
 
+  const pageTitle = (isAdminMode ? pageTitleFor(pathname) : null) ?? title;
+
+  const bottomTabs: { label: string; href: string; icon: TabIconName }[] = isAdminMode
+    ? [
+        ...(adminPermissions.can_dashboard ? [{ label: "Início", href: "/adm/dashboard", icon: "home" as const }] : []),
+        ...(adminPermissions.can_orders ? [{ label: "Pedidos", href: "/adm/pedidos", icon: "orders" as const }] : []),
+        ...(adminPermissions.can_financial ? [{ label: "Financeiro", href: "/adm/financeiro", icon: "chart" as const }] : []),
+      ]
+    : [
+        { label: "Início", href: "/dashboard", icon: "home" },
+        { label: "Pedidos", href: "/pedidos", icon: "orders" },
+        { label: "Financeiro", href: "/financeiro", icon: "chart" },
+      ];
+
   if (!mode) return <div className="min-h-screen bg-slate-50" />;
 
   return (
-    <div className="min-h-screen bg-slate-50 overflow-x-hidden">
+    <div className="min-h-screen bg-white overflow-x-hidden md:bg-slate-50">
       {/* Modal de novidades — apenas para franqueados, não aparece no admin */}
       {!isAdminMode && !loading ? <WhatsNewModal /> : null}
 
@@ -374,14 +413,32 @@ export default function PortalShell({
       </aside>
 
       <div className="min-h-screen">
-        <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/85 backdrop-blur">
-          <div className="flex items-center justify-between gap-3 px-4 py-4 md:px-8">
+        <header className="sticky top-0 z-30 border-b border-transparent bg-white/95 backdrop-blur md:border-slate-200 md:bg-white/85">
+          <div className="flex items-center justify-between gap-3 px-4 py-3 md:px-8 md:py-4">
             <div className="flex min-w-0 items-center gap-3">
-              <TopButton onClick={() => setMenuOpen(true)} title="Abrir menu">
+              {/* celular: ícone simples */}
+              <button
+                type="button"
+                onClick={() => setMenuOpen(true)}
+                title="Abrir menu"
+                className="-ml-1 grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-800 transition active:bg-slate-100 md:hidden"
+              >
                 <MenuIcon />
-              </TopButton>
+              </button>
+              <div className="hidden md:block">
+                <TopButton onClick={() => setMenuOpen(true)} title="Abrir menu">
+                  <MenuIcon />
+                </TopButton>
+              </div>
 
-              <div className="min-w-0">
+              {/* celular: logo O2 | título da tela */}
+              <div className="flex min-w-0 items-center gap-3 md:hidden">
+                <span className="shrink-0 text-[34px] font-extrabold leading-none tracking-[-0.06em] text-cyan-600">O2</span>
+                <span className="h-7 w-px shrink-0 bg-slate-200" />
+                <span className="truncate text-[24px] font-bold tracking-[-0.03em] text-slate-900">{pageTitle}</span>
+              </div>
+
+              <div className="hidden min-w-0 md:block">
                 <div className="truncate text-[26px] font-semibold tracking-[-0.04em] text-slate-900">
                   {title}
                 </div>
@@ -411,9 +468,19 @@ export default function PortalShell({
               </div>
 
               <div ref={userMenuRef} className="relative">
+                {/* celular: só o avatar */}
                 <button
                   onClick={() => setUserMenuOpen((v) => !v)}
-                  className="flex items-center gap-3 rounded-[20px] border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-[0_6px_18px_rgba(15,23,42,0.05)] transition hover:bg-slate-50"
+                  className="grid h-11 w-11 place-items-center rounded-full bg-cyan-100/70 text-[15px] font-bold text-cyan-800 transition active:bg-cyan-100 md:hidden"
+                  type="button"
+                  title="Minha conta"
+                >
+                  {loading ? "…" : badge}
+                </button>
+
+                <button
+                  onClick={() => setUserMenuOpen((v) => !v)}
+                  className="hidden items-center gap-3 rounded-[20px] border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-[0_6px_18px_rgba(15,23,42,0.05)] transition hover:bg-slate-50 md:flex"
                   type="button"
                 >
                   <span className="grid h-10 w-10 place-items-center rounded-[16px] bg-cyan-600 text-xs font-semibold text-white shadow-[0_10px_24px_rgba(8,145,178,0.28)]">
@@ -426,7 +493,7 @@ export default function PortalShell({
                 </button>
 
                 {userMenuOpen ? (
-                  <div className="absolute right-0 mt-2 w-72 overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-[0_18px_40px_rgba(15,23,42,0.10)]">
+                  <div className="absolute right-0 z-40 mt-2 w-72 overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-[0_18px_40px_rgba(15,23,42,0.10)]">
                     <div className="px-4 py-4">
                       <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Logado como</div>
                       <div className="mt-2 text-sm font-semibold text-slate-900 truncate">
@@ -461,12 +528,42 @@ export default function PortalShell({
           </div>
         </header>
 
-        <main className="px-4 py-6 md:px-8 md:py-8">
-          <div className="rounded-[30px] border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="p-4 md:p-6">{children}</div>
+        <main className="pb-[calc(84px+env(safe-area-inset-bottom))] md:px-8 md:py-8">
+          <div className="bg-white md:overflow-hidden md:rounded-[30px] md:border md:border-slate-200 md:shadow-sm">
+            <div className="px-4 py-4 md:p-6">{children}</div>
           </div>
         </main>
       </div>
+
+      {/* celular: barra de navegação fixa embaixo */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <div className="grid" style={{ gridTemplateColumns: `repeat(${bottomTabs.length + 1}, minmax(0, 1fr))` }}>
+          {bottomTabs.map((t) => {
+            const active = pathname === t.href || pathname.startsWith(t.href + "/");
+            return (
+              <Link
+                key={t.href}
+                href={t.href}
+                className={[
+                  "flex flex-col items-center gap-1 pb-2 pt-2.5 text-[12px] font-medium transition",
+                  active ? "text-cyan-600 font-semibold" : "text-slate-500",
+                ].join(" ")}
+              >
+                <TabIcon name={t.icon} />
+                {t.label}
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            className="flex flex-col items-center gap-1 pb-2 pt-2.5 text-[12px] font-medium text-slate-500"
+          >
+            <TabIcon name="more" />
+            Mais
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }

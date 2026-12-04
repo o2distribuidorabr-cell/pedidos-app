@@ -392,3 +392,18 @@ export default function SideMenu({
     </div>
   );
 }
+
+/** Nome curto da tela atual (usado no topo do app no celular). */
+export function pageTitleFor(pathname: string): string | null {
+  let best: { label: string; len: number } | null = null;
+  for (const g of ADMIN_GROUPS) {
+    for (const it of g.items) {
+      if (pathname === it.href || pathname.startsWith(it.href + "/")) {
+        if (!best || it.href.length > best.len) {
+          best = { label: it.href === "/adm/estoque" ? "Estoque" : it.label, len: it.href.length };
+        }
+      }
+    }
+  }
+  return best?.label ?? null;
+}

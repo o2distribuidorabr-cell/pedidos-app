@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { submitManualPayment, type ManualPaymentPatch } from "@/lib/manualPayment";
 import ManualPaymentModal from "@/app/components/ManualPaymentModal";
+import MobileOrders from "./MobileOrders";
 
 import { PageHeader, Card, Input, Select, Badge, StatCard } from "@/app/components/ui";
 
@@ -516,8 +517,43 @@ export default function AdmPedidosPage() {
     };
   }, [ordersByTab, tab]);
 
+  function askTogglePaid(o: OrderRow) {
+    setPayError("");
+    setPayTarget({
+      id: o.id,
+      patch: {
+        is_paid: !o.is_paid,
+        paid_at: !o.is_paid ? new Date().toISOString() : null,
+      },
+    });
+  }
+
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <>
+    <div className="md:hidden">
+      <MobileOrders
+        loading={loading}
+        tab={tab}
+        setTab={setTab}
+        counts={counts}
+        list={filtered}
+        q={q}
+        setQ={setQ}
+        saving={saving}
+        selected={selected}
+        toggleSelect={toggleSelect}
+        clearSelection={() => setSelected(new Set())}
+        deleteSelected={deleteSelected}
+        deleting={deleting}
+        onReload={loadOrders}
+        onStartSeparation={(o) => handleMarkSeparation(o as OrderRow)}
+        onDispatch={(o) => openDispatchChooser(o as OrderRow)}
+        onTogglePaid={(o) => askTogglePaid(o as OrderRow)}
+        onUpdate={(id, patch) => updateOrder(id, patch)}
+      />
+    </div>
+
+    <div className="hidden space-y-4 sm:space-y-6 md:block">
       <PageHeader
         title="Pedidos"
         subtitle="Gerencie pedidos, pagamentos, logística e vencimentos"
@@ -809,6 +845,8 @@ export default function AdmPedidosPage() {
           })}
         </div>
       ) : null}
+    </div>
+
       <ManualPaymentModal
         open={payTarget !== null}
         markingPaid={!!payTarget?.patch.is_paid}
@@ -850,6 +888,6 @@ export default function AdmPedidosPage() {
           </div>
         </div>
       ) : null}
-    </div>
+    </>
   );
 }
