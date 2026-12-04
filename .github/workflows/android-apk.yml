@@ -34,7 +34,7 @@ jobs:
           chmod +x gradlew
           if ! ./gradlew assembleDebug --no-daemon > build.log 2>&1; then
             # mostra o erro como anotacao (visivel no resumo da execucao)
-            grep -E "error|What went wrong|FAILURE|>" build.log | head -15 | while IFS= read -r l; do echo "::error::$l"; done
+            grep -E -A4 "What went wrong|^e: |error:|Error:" build.log | grep -v "^--" | head -9 | while IFS= read -r l; do echo "::error::$l"; done
             tail -60 build.log
             exit 1
           fi
