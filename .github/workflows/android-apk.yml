@@ -17,19 +17,27 @@ jobs:
       run:
         working-directory: mobile
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
+      - uses: android-actions/setup-android@v3
       - run: npm ci
       - run: npx cap sync android
-      - run: chmod +x android/gradlew
-      - run: ./gradlew assembleDebug
+      - name: Compilar APK
         working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          if ! ./gradlew assembleDebug --no-daemon > build.log 2>&1; then
+            # mostra o erro como anotacao (visivel no resumo da execucao)
+            grep -E "error|What went wrong|FAILURE|>" build.log | head -15 | while IFS= read -r l; do echo "::error::$l"; done
+            tail -60 build.log
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: o2-pedidos-android
