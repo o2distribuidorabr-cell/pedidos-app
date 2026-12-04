@@ -1,0 +1,15 @@
+{
+  "appId": "br.com.o2distribuidora.pedidos",
+  "appName": "O2 Pedidos",
+  "webDir": "www",
+  "server": {
+    "url": "https://o2pedidos.netlify.app/login",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "always"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "o2-pedidos-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "App Android/iOS do portal O2 Pedidos (casca nativa que abre o site)",
+  "scripts": {
+    "sync": "cap sync",
+    "android": "cap open android",
+    "ios": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/ios": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.0.0"
+  }
+}
