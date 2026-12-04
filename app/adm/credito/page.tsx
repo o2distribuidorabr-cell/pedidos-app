@@ -12,6 +12,10 @@ import {
   Table,
   StatCard,
 } from "@/app/components/ui";
+import {
+  DeskHeader, DeskRefreshButton, DeskNotice, DeskKpis, DeskCard, DeskTable, DeskEmpty, DeskPill, DeskPager,
+  dIcons, deskPaginate, deskSelectCls, deskBtnPrimary, deskBtnOutline, deskLink, deskTdCls, deskTrCls,
+} from "@/app/components/desk";
 
 type StoreRow = { id: string; name: string | null };
 
@@ -154,6 +158,7 @@ export default function AdmCreditoExtratoPage() {
 
   const [rows, setRows] = useState<LedgerRow[]>([]);
   const [balances, setBalances] = useState<Record<string, number>>({});
+  const [dPage, setDPage] = useState(1); // computador: página da tabela
 
   useEffect(() => {
     (async () => {
@@ -299,7 +304,8 @@ export default function AdmCreditoExtratoPage() {
   }, [rows]);
 
   return (
-    <div className="space-y-6">
+    <>
+    <div className="space-y-6 md:hidden">
       <PageHeader
         title="Extrato de crédito"
         subtitle="Histórico de lançamentos de crédito pré-pago"
@@ -436,5 +442,82 @@ export default function AdmCreditoExtratoPage() {
         </div>
       </div>
     </div>
+    {/* ===== Computador (layout novo) ===== */}
+    <div className="hidden space-y-6 md:block">
+      <DeskHeader
+        title="Extrato de crédito"
+        subtitle="Histórico de lançamentos de crédito pré-pago das lojas."
+        actions={<>
+          <DeskRefreshButton onClick={onReload} loading={loading} disabled={loading} />
+          <button type="button" onClick={() => router.push("/adm/lojas")} className={deskBtnOutline}>Lojas</button>
+          <button type="button" onClick={() => router.push("/adm/credito/estorno")} className={deskBtnPrimary}>Estornar crédito</button>
+        </>}
+      />
+
+      {msg ? <DeskNotice>{msg}</DeskNotice> : null}
+
+      <DeskKpis items={[
+        { label: "Entradas", value: money(resumo.entradas), icon: dIcons.arrowRight, tone: "green" },
+        { label: "Saídas", value: `- ${money(resumo.saidas)}`, icon: dIcons.arrowLeft, tone: "red" },
+        { label: "Saldo líquido", value: money(resumo.net), sub: "No período filtrado", icon: dIcons.chart, tone: "cyan" },
+        { label: "Saldo atual da loja", value: saldoLojaSelecionada != null ? money(saldoLojaSelecionada) : "-", sub: storeNameSelected ?? "Escolha uma loja no filtro", icon: dIcons.store, tone: "violet" },
+      ]} />
+
+      <DeskCard pad="p-5">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="block w-[280px]">
+            <span className="mb-1.5 block text-[14px] font-semibold text-slate-700">Loja</span>
+            <select value={storeFilter} onChange={(e) => setStoreFilter(e.target.value)} className={deskSelectCls}>
+              <option value="all">Todas as lojas</option>
+              {stores.map((s) => <option key={s.id} value={s.id}>{s.name ?? s.id}</option>)}
+            </select>
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-[14px] font-semibold text-slate-700">De</span>
+            <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className={deskSelectCls + " w-[170px]"} />
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-[14px] font-semibold text-slate-700">Até</span>
+            <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className={deskSelectCls + " w-[170px]"} />
+          </label>
+          <button type="button" onClick={loadLedger} disabled={loading} className={deskBtnPrimary}>Aplicar filtros</button>
+          <button type="button" className={deskLink + " mb-3"} disabled={loading} onClick={() => { setStoreFilter("all"); setDateFrom(""); setDateTo(""); }}>Limpar</button>
+        </div>
+
+        <div className="mt-5">
+          {loading ? (
+            <DeskEmpty>Carregando…</DeskEmpty>
+          ) : rows.length === 0 ? (
+            <DeskEmpty>Nenhum lançamento encontrado.</DeskEmpty>
+          ) : (() => {
+            const paged = deskPaginate(rows, dPage, 25);
+            return (
+              <>
+                <DeskTable minWidth={0} headers={["Data", "Loja", "Tipo", "Observação", "Criado por", <span key="v" className="block text-right">Valor</span>]}>
+                  {paged.rows.map((r) => {
+                    const amt = Number(r.amount ?? 0) || 0;
+                    const isCredit = amt >= 0;
+                    return (
+                      <tr key={r.id} className={deskTrCls}>
+                        <td className={deskTdCls + " whitespace-nowrap text-slate-700"}>{fmtBR(r.created_at)}</td>
+                        <td className={deskTdCls + " font-semibold text-slate-900"}>{r.store_name}</td>
+                        <td className={deskTdCls}><DeskPill tone={isCredit ? "green" : "red"}>{isCredit ? "Crédito" : "Débito/Ajuste"}</DeskPill></td>
+                        <td className={deskTdCls + " text-slate-700"}>{r.note ?? "-"}</td>
+                        <td className={deskTdCls + " max-w-[160px] truncate text-[13px] text-slate-500"} title={r.created_by ?? ""}>{r.created_by ?? "-"}</td>
+                        <td className={deskTdCls + " whitespace-nowrap text-right font-bold " + (isCredit ? "text-emerald-700" : "text-red-600")}>
+                          {isCredit ? `+ ${money(amt)}` : `- ${money(Math.abs(amt))}`}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </DeskTable>
+                <DeskPager page={paged.page} pages={paged.pages} total={rows.length} shown={paged.rows.length} label="lançamentos" onPage={setDPage} />
+              </>
+            );
+          })()}
+        </div>
+      </DeskCard>
+    </div>
+    </>
   );
 }

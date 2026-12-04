@@ -5,6 +5,11 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { requireAdminOrRedirect } from "@/lib/requireAdmin";
 import { PageHeader, Card, Input, Select, Badge, Table, StatCard } from "@/app/components/ui";
+import { shortCode } from "@/app/components/mobileUi";
+import {
+  DeskHeader, DeskRefreshButton, DeskNotice, DeskKpis, DeskCard, DeskSearch, DeskTable, DeskEmpty, DeskPill, DeskPager,
+  dIcons, deskPaginate, deskSelectCls, deskBtnPrimary, deskBtnOutline, deskTdCls, deskTrCls,
+} from "@/app/components/desk";
 
 type OrderRow = {
   id: string;
@@ -77,6 +82,7 @@ export default function AdmEmissaoFiscalPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [nfeFilter, setNfeFilter] = useState("all");
+  const [dPage, setDPage] = useState(1); // computador: página da tabela
 
   useEffect(() => {
     (async () => {
@@ -234,7 +240,8 @@ export default function AdmEmissaoFiscalPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <>
+    <div className="space-y-6 md:hidden">
       <PageHeader
         title="Emissão fiscal"
         subtitle="Selecione o pedido que deseja preparar ou emitir"
@@ -326,5 +333,95 @@ export default function AdmEmissaoFiscalPage() {
         </Card>
       ) : null}
     </div>
+    {/* ===== Computador (layout novo) ===== */}
+    <div className="hidden space-y-6 md:block">
+      <DeskHeader
+        title="Emissão fiscal"
+        subtitle="Escolha o pedido para preparar ou emitir a NF-e."
+        actions={<>
+          <DeskRefreshButton onClick={loadData} disabled={loading} />
+          <button type="button" onClick={() => router.push("/adm/pedidos")} className={deskBtnOutline}>Ver pedidos</button>
+        </>}
+      />
+
+      {msg ? <DeskNotice>{msg}</DeskNotice> : null}
+
+      <DeskKpis items={[
+        { label: "Pedidos listados", value: String(stats.total), icon: dIcons.box, tone: "cyan", onClick: () => setNfeFilter("all"), active: nfeFilter === "all" },
+        { label: "Aprovados", value: String(stats.approved), icon: dIcons.check, tone: "green" },
+        { label: "Sem NF-e", value: String(stats.semNfe), icon: dIcons.alert, tone: "amber", onClick: () => setNfeFilter("sem_nfe"), active: nfeFilter === "sem_nfe" },
+        { label: "Autorizadas", value: String(stats.autorizadas), icon: dIcons.doc, tone: "violet", onClick: () => setNfeFilter("autorizado"), active: nfeFilter === "autorizado" },
+      ]} />
+
+      <DeskCard pad="p-5">
+        <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3">
+          <DeskSearch value={search} onChange={setSearch} placeholder="Buscar por pedido, loja, razão social ou CNPJ" />
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={deskSelectCls}>
+            <option value="all">Todas as situações</option>
+            <option value="draft">Rascunho</option>
+            <option value="submitted">Enviado</option>
+            <option value="approved">Aprovado</option>
+            <option value="rejected">Recusado</option>
+          </select>
+          <select value={nfeFilter} onChange={(e) => setNfeFilter(e.target.value)} className={deskSelectCls}>
+            <option value="all">Todas as NF-e</option>
+            <option value="sem_nfe">Sem NF-e</option>
+            <option value="processando">Processando</option>
+            <option value="autorizado">Autorizado</option>
+            <option value="erro">Erro</option>
+            <option value="erro_autorizacao">Erro autorização</option>
+            <option value="rejeitado">Rejeitado</option>
+          </select>
+        </div>
+
+        <div className="mt-4">
+          {loading ? (
+            <DeskEmpty>Carregando pedidos…</DeskEmpty>
+          ) : filtered.length === 0 ? (
+            <DeskEmpty>Nenhum pedido encontrado.</DeskEmpty>
+          ) : (() => {
+            const paged = deskPaginate(filtered, dPage, 20);
+            const pillTone = (t: string) => (t === "green" ? "green" : t === "red" ? "red" : t === "yellow" ? "amber" : t === "blue" ? "blue" : "slate") as "green" | "red" | "amber" | "blue" | "slate";
+            const stLabel = (s: string) => (s === "approved" ? "Aprovado" : s === "submitted" ? "Enviado" : s === "rejected" ? "Recusado" : s === "draft" ? "Rascunho" : s);
+            return (
+              <>
+                <DeskTable minWidth={0} headers={["Pedido", "Loja", "Situação", "NF-e", "Número", ""]}>
+                  {paged.rows.map((order) => {
+                    const focus = focusDocs[order.id];
+                    return (
+                      <tr key={order.id} className={deskTrCls + " cursor-pointer"} onClick={() => router.push(`/adm/emissao-fiscal/${order.id}`)}>
+                        <td className={deskTdCls}>
+                          <div className="font-bold text-slate-900">Pedido {shortCode(order.id)}</div>
+                          <div className="text-[13px] text-slate-500">{fmtDT(order.created_at)}</div>
+                        </td>
+                        <td className={deskTdCls}>
+                          <div className="font-semibold text-slate-900">{order.stores?.name || "-"}</div>
+                          <div className="max-w-[260px] truncate text-[13px] text-slate-500">{order.stores?.legal_name || "-"}</div>
+                        </td>
+                        <td className={deskTdCls}><DeskPill tone={pillTone(toneForOrderStatus(order.status))}>{stLabel(order.status)}</DeskPill></td>
+                        <td className={deskTdCls}>
+                          {focus ? <DeskPill tone={pillTone(toneForNfeStatus(focus.status))}>{focus.status || "sem status"}</DeskPill> : <DeskPill tone="amber">Sem NF-e</DeskPill>}
+                        </td>
+                        <td className={deskTdCls}>
+                          <div className="font-semibold text-slate-900">{focus?.numero || "-"}</div>
+                          {focus?.serie ? <div className="text-[13px] text-slate-500">Série {focus.serie}</div> : null}
+                        </td>
+                        <td className={deskTdCls + " text-right"} onClick={(e) => e.stopPropagation()}>
+                          <button type="button" onClick={() => router.push(`/adm/emissao-fiscal/${order.id}`)} className={(focus ? deskBtnOutline : deskBtnPrimary) + " !min-h-[38px] !px-4 !text-[14px]"}>
+                            {focus ? "Abrir" : "Emitir"}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </DeskTable>
+                <DeskPager page={paged.page} pages={paged.pages} total={filtered.length} shown={paged.rows.length} label="pedidos" onPage={setDPage} />
+              </>
+            );
+          })()}
+        </div>
+      </DeskCard>
+    </div>
+    </>
   );
 }

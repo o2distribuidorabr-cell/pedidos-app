@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { PageHeader, Card, Input, Badge } from "@/app/components/ui";
 import Link from "next/link";
+import { DeskKpis, dIcons } from "@/app/components/desk";
 
 type StockRow = {
   product_id: string;
@@ -223,7 +224,16 @@ export default function EstoquePage() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="hidden md:block">
+        <DeskKpis items={[
+          { label: "Valor em estoque", value: fmtCurrency(totalValue), icon: dIcons.money, tone: "cyan" },
+          { label: "Sem estoque", value: String(zeroCount), icon: dIcons.alert, tone: "red", valueClass: "text-red-600", onClick: () => setFilter("zero"), active: filter === "zero" },
+          { label: "Estoque baixo (<10)", value: String(lowCount), icon: dIcons.box, tone: "amber", valueClass: "text-amber-600", onClick: () => setFilter("low"), active: filter === "low" },
+          { label: "Sem custo", value: String(noCostCount), icon: dIcons.tag, tone: "slate" },
+        ]} />
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 md:hidden">
         <Card>
           <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">Valor em estoque</p>
           <p className="mt-1 text-2xl font-bold text-slate-900">{fmtCurrency(totalValue)}</p>
