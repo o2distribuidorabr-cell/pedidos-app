@@ -354,7 +354,7 @@ function ParcelasInfo({ r }: { r: RowUi }) {
 }
 
 function FinanceTable({ only, rows, onRowClick, viewMode, page, onPageChange, editingPaymentId, setEditingPaymentId, savingPaymentId, updatePaymentMethod, editingDueDateId, setEditingDueDateId, savingDueDateId, updateDueDate }: {
-  only?: "mobile" | "desktop" | "cards";
+  only?: "mobile" | "desktop";
   rows: RowUi[];
   onRowClick: (id: string) => void;
   viewMode: "compact" | "full";
@@ -409,7 +409,7 @@ function FinanceTable({ only, rows, onRowClick, viewMode, page, onPageChange, ed
     <div className="space-y-0">
       {/* MOBILE: cards no estilo app */}
       {only !== "desktop" ? (
-      <div className={only === "cards" ? "grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3" : "block md:hidden space-y-4"}>
+      <div className="block md:hidden space-y-4">
         {paged.map((r) => {
           const dueTone = !r.due_date ? "slate" : r.is_overdue ? "red" : r.is_due_soon ? "amber" : "green";
           const dueText = !r.due_date ? "Sem vencimento" : r.is_overdue ? "Vencido" : r.is_due_soon ? "A vencer" : "No prazo";
@@ -487,7 +487,7 @@ function FinanceTable({ only, rows, onRowClick, viewMode, page, onPageChange, ed
         })}
 
         {/* Paginação mobile */}
-        <div className="col-span-full flex items-center justify-between gap-3 pt-1 md:mx-auto md:w-full md:max-w-md">
+        <div className="flex items-center justify-between gap-3 pt-1">
           <button onClick={() => onPageChange(Math.max(1, page - 1))} disabled={page === 1}
             className="h-12 flex-1 rounded-xl border border-slate-200 bg-white text-[15px] font-semibold text-slate-700 disabled:opacity-40">‹ Anterior</button>
           <div className="shrink-0 text-[14px] text-slate-500">{page} de {Math.max(1, Math.ceil(rows.length / PAGE_SIZE))}</div>
@@ -498,7 +498,7 @@ function FinanceTable({ only, rows, onRowClick, viewMode, page, onPageChange, ed
       ) : null}
 
       {/* DESKTOP: tabela com scroll (escondida no mobile) */}
-      {only !== "mobile" && only !== "cards" ? (
+      {only !== "mobile" ? (
       <div className="hidden md:block space-y-0">
       {/* Barra de scroll horizontal no TOPO — sincronizada com a tabela */}
       <div ref={topScrollRef} onScroll={onTopScroll}
@@ -755,7 +755,6 @@ export default function AdmFinanceiroPage() {
   const [mSettingsOpen, setMSettingsOpen] = useState(false);
   const [mStoresOpen, setMStoresOpen] = useState(false);
   const [mResumoOpen, setMResumoOpen] = useState(false);
-  const [dView, setDView] = useState<"cards" | "table">("cards");
 
   async function updateDueDate(orderId: string, date: string) {
     if (rows.some((r) => r.id === orderId && r.parcelas)) {
@@ -1229,16 +1228,8 @@ export default function AdmFinanceiroPage() {
             {filtrosAtivos ? (
               <button type="button" onClick={() => setMFilterOpen(true)} className="text-[15px] font-medium text-cyan-700">{filtrosAtivos} filtro(s) ativo(s)</button>
             ) : null}
-            {dView === "table" ? (
-              <button type="button" onClick={() => setViewMode((v) => (v === "compact" ? "full" : "compact"))}
-                className="hidden text-[15px] font-medium text-cyan-700 md:block">{viewMode === "compact" ? "Ver completo" : "Ver compacto"}</button>
-            ) : null}
-            <div className="hidden rounded-xl border border-slate-200 bg-white p-1 md:flex">
-              {([["cards", "Cartões"], ["table", "Tabela"]] as const).map(([v, l]) => (
-                <button key={v} type="button" onClick={() => setDView(v)}
-                  className={["h-9 rounded-lg px-4 text-[14px] font-semibold transition", dView === v ? "bg-cyan-600 text-white" : "text-slate-600 hover:bg-slate-50"].join(" ")}>{l}</button>
-              ))}
-            </div>
+            <button type="button" onClick={() => setViewMode((v) => (v === "compact" ? "full" : "compact"))}
+              className="hidden h-10 rounded-xl border border-slate-200 bg-white px-4 text-[14px] font-semibold text-slate-700 hover:bg-slate-50 md:block">{viewMode === "compact" ? "Ver completo" : "Ver compacto"}</button>
           </div>
         </div>
         {loading ? (
@@ -1249,7 +1240,7 @@ export default function AdmFinanceiroPage() {
           <>
           <FinanceTable only="mobile" rows={rows} onRowClick={(id) => router.push(`/adm/pedidos/${id}`)} viewMode={viewMode} page={page} onPageChange={setPage} editingPaymentId={editingPaymentId} setEditingPaymentId={setEditingPaymentId} savingPaymentId={savingPaymentId} updatePaymentMethod={updatePaymentMethod} editingDueDateId={editingDueDateId} setEditingDueDateId={setEditingDueDateId} savingDueDateId={savingDueDateId} updateDueDate={updateDueDate} />
           <div className="hidden md:block">
-            <FinanceTable only={dView === "table" ? "desktop" : "cards"} rows={rows} onRowClick={(id) => router.push(`/adm/pedidos/${id}`)} viewMode={viewMode} page={page} onPageChange={setPage} editingPaymentId={editingPaymentId} setEditingPaymentId={setEditingPaymentId} savingPaymentId={savingPaymentId} updatePaymentMethod={updatePaymentMethod} editingDueDateId={editingDueDateId} setEditingDueDateId={setEditingDueDateId} savingDueDateId={savingDueDateId} updateDueDate={updateDueDate} />
+            <FinanceTable only="desktop" rows={rows} onRowClick={(id) => router.push(`/adm/pedidos/${id}`)} viewMode={viewMode} page={page} onPageChange={setPage} editingPaymentId={editingPaymentId} setEditingPaymentId={setEditingPaymentId} savingPaymentId={savingPaymentId} updatePaymentMethod={updatePaymentMethod} editingDueDateId={editingDueDateId} setEditingDueDateId={setEditingDueDateId} savingDueDateId={savingDueDateId} updateDueDate={updateDueDate} />
           </div>
           </>
         )}
