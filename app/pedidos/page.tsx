@@ -9,6 +9,10 @@ import JSZip from "jszip";
 import PortalShell from "@/app/components/PortalShell";
 import { MPill, MSheet, MSheetButton, MChip, MSectionLabel, MSummary, MSearchBar, MIconRefresh, MIconTruck, MIconBag, MIconDots, mCardClass, shortCode, type MTone } from "@/app/components/mobileUi";
 import { PageHeader, Card, Badge } from "@/app/components/ui";
+import {
+  DeskHeader, DeskRefreshButton, DeskNotice, DeskKpis, DeskTabs, DeskCard, DeskSearch, DeskTable, DeskEmpty, DeskPill,
+  DeskRowMenu, DeskPager, DIcon, dIcons, deskPaginate, deskSelectCls, deskBtnPrimary, deskBtnOutline, deskLink, deskTdCls, deskTrCls,
+} from "@/app/components/desk";
 
 type OrderRow = {
   id: string;
@@ -654,6 +658,7 @@ export default function HistoricoPedidosPage() {
   const [mFilterOpen, setMFilterOpen] = useState(false);
   const [mSelecting, setMSelecting] = useState(false);
   const [mActionOrder, setMActionOrder] = useState<OrderUi | null>(null);
+  const [dPage, setDPage] = useState(1); // computador: página da tabela
   const mFiltersOn = statusFilter !== "all" || paidFilter !== "all" || dueFilter !== "all" || !!dateFrom || !!dateTo;
 
   function toISOStart(dateStr: string) {
@@ -1201,472 +1206,131 @@ export default function HistoricoPedidosPage() {
       </div>
 
       {/* ===== Computador (layout original) ===== */}
-      <div className="hidden space-y-4 md:block md:space-y-6">
-        <PageHeader
-          title="Histórico de pedidos"
-          subtitle="Clique em um pedido para ver os detalhes."
-          right={
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
-              <SecondaryActionButton
-                onClick={refresh}
-                disabled={working || loading || !storeId}
-                fullWidth
-              >
-                {working ? "Atualizando..." : "Atualizar"}
-              </SecondaryActionButton>
-
-              <PrimaryActionButton onClick={() => router.push("/pedido")} fullWidth>
-                Novo pedido
-              </PrimaryActionButton>
-            </div>
-          }
+      {/* ===== Computador (layout novo) ===== */}
+      <div className="hidden space-y-6 md:block">
+        <DeskHeader
+          title="Meus pedidos"
+          subtitle="Acompanhe seus pedidos, entregas e pagamentos. Clique num pedido para ver os detalhes."
+          actions={<>
+            <DeskRefreshButton onClick={refresh} loading={working} disabled={working || loading || !storeId} />
+            <button type="button" onClick={downloadSelectedXmlZip} disabled={downloadingZip || selectedIds.size === 0} className={deskBtnOutline}
+              title={selectedIds.size === 0 ? "Marque pedidos na tabela para baixar os XML" : undefined}>
+              <DIcon>{dIcons.download}</DIcon>
+              {downloadingZip ? "Gerando ZIP…" : `Baixar XML${selectedIds.size > 0 ? ` (${selectedIds.size})` : ""}`}
+            </button>
+            <button type="button" onClick={() => router.push("/pedido")} className={deskBtnPrimary}>
+              <DIcon strokeWidth={2.2}>{dIcons.plus}</DIcon>
+              Novo pedido
+            </button>
+          </>}
         />
 
-        {msg ? (
-          <Card title="Aviso">
-            <div className="whitespace-pre-wrap text-sm text-red-600">{msg}</div>
-          </Card>
-        ) : null}
+        {msg ? <DeskNotice>{msg}</DeskNotice> : null}
 
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-6">
-          <div className="order-2 space-y-4 md:space-y-6 xl:order-1">
-            <div className="rounded-[24px] border border-slate-200 bg-[linear-gradient(180deg,#fbfdff_0%,#f6fafc_100%)] p-4 shadow-sm md:rounded-[30px] md:p-6">
-              <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 md:gap-4">
-                <TopInfoCard
-                  title="Loja"
-                  value={storeName}
-                  subtitle={storeId ?? undefined}
-                />
+        <DeskKpis items={[
+          { label: "Pedidos no filtro", value: loading ? "…" : String(filtered.length), sub: `Total ${money(totalGeral)}`, icon: dIcons.box, tone: "cyan" },
+          { label: "A pagar", value: loading ? "…" : money(totalAPagar), sub: totalCreditoAplicado > 0 ? `Crédito aplicado ${money(totalCreditoAplicado)}` : undefined, icon: dIcons.money, tone: "amber" },
+          { label: "Saldo de crédito", value: money(creditBalance), sub: storeName !== "-" ? storeName : undefined, icon: dIcons.tag, tone: "green" },
+        ]} />
 
-                <TopInfoCard
-                  title="Usuário"
-                  value={userEmail}
-                />
+        <DeskTabs value={logFilter} onChange={setLogFilter} tabs={[
+          { id: "all", label: "Todos" },
+          { id: "RECEBIDO", label: "Recebidos" },
+          { id: "EM_SEPARACAO", label: "Em separação" },
+          { id: "SAIU_PARA_ENTREGA", label: "Em entrega" },
+          { id: "ENTREGUE", label: "Entregues" },
+        ]} />
 
-                <TopInfoCard
-                  title="Saldo de crédito"
-                  value={money(creditBalance)}
-                />
-              </div>
+        <DeskCard pad="p-5">
+          <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_150px_150px] gap-3">
+            <DeskSearch value={q} onChange={setQ} placeholder="Buscar pelo número do pedido" />
+            <select value={paidFilter} onChange={(e) => setPaidFilter(e.target.value)} className={deskSelectCls}>
+              <option value="all">Todos os pagamentos</option>
+              <option value="paid">Somente pagos</option>
+              <option value="unpaid">Somente não pagos</option>
+            </select>
+            <select value={dueFilter} onChange={(e) => setDueFilter(e.target.value)} className={deskSelectCls}>
+              <option value="all">Todos os vencimentos</option>
+              <option value="overdue">Somente vencidos</option>
+              <option value="not_overdue">Não vencidos</option>
+              <option value="with_due">Com vencimento</option>
+              <option value="without_due">Sem vencimento</option>
+            </select>
+            <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} title="De" className={deskSelectCls} />
+            <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} title="Até" className={deskSelectCls} />
+          </div>
+          {q || paidFilter !== "all" || dueFilter !== "all" || dateFrom || dateTo || statusFilter !== "all" || logFilter !== "all" ? (
+            <div className="mt-3 text-right">
+              <button type="button" className={deskLink}
+                onClick={() => { setQ(""); setStatusFilter("all"); setLogFilter("all"); setPaidFilter("all"); setDueFilter("all"); setDateFrom(""); setDateTo(""); }}>
+                Limpar filtros
+              </button>
             </div>
+          ) : null}
 
-            <div className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm md:rounded-[30px] md:p-6">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                  <div className="text-sm font-semibold text-slate-900">Filtros</div>
-                  <div className="mt-1 text-sm text-slate-600">
-                    Refine a visualização dos pedidos.
-                  </div>
-                </div>
-
-                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
-                  <SecondaryActionButton
-                    onClick={() => {
-                      setQ("");
-                      setStatusFilter("all");
-                      setLogFilter("all");
-                      setPaidFilter("all");
-                      setDueFilter("all");
-                      setDateFrom("");
-                      setDateTo("");
-                    }}
-                    fullWidth
-                  >
-                    Limpar filtros
-                  </SecondaryActionButton>
-
-                  <SecondaryActionButton
-                    onClick={refresh}
-                    disabled={working || loading || !storeId}
-                    fullWidth
-                  >
-                    Recarregar
-                  </SecondaryActionButton>
-                </div>
-              </div>
-
-              <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-12">
-                <div className="sm:col-span-2 xl:col-span-4">
-                  <TextFilter
-                    label="Buscar pedido"
-                    value={q}
-                    onChange={setQ}
-                    placeholder="Buscar por ID do pedido..."
-                  />
-                </div>
-
-                <div className="xl:col-span-2">
-                  <SelectFilter
-                    label="Status"
-                    value={statusFilter}
-                    onChange={setStatusFilter}
-                    options={[
-                      { value: "all", label: "Todos" },
-                      { value: "draft", label: "Draft" },
-                      { value: "submitted", label: "Enviado" },
-                      { value: "approved", label: "Aprovado" },
-                      { value: "rejected", label: "Rejeitado" },
-                    ]}
-                  />
-                </div>
-
-                <div className="xl:col-span-2">
-                  <SelectFilter
-  label="Logística"
-  value={logFilter}
-  onChange={setLogFilter}
-  options={[
-    { value: "all", label: "Todos" },
-    { value: "RECEBIDO", label: "Recebido" },
-    { value: "EM_SEPARACAO", label: "Em separação" },
-    { value: "SAIU_PARA_ENTREGA", label: "Saiu para entrega" },
-    { value: "ENTREGUE", label: "Entregue" },
-  ]}
-/>
-                </div>
-
-                <div className="xl:col-span-2">
-                  <SelectFilter
-                    label="Pagamento"
-                    value={paidFilter}
-                    onChange={setPaidFilter}
-                    options={[
-                      { value: "all", label: "Todos" },
-                      { value: "paid", label: "Somente pagos" },
-                      { value: "unpaid", label: "Somente não pagos" },
-                    ]}
-                  />
-                </div>
-
-                <div className="xl:col-span-2">
-                  <SelectFilter
-                    label="Vencimento"
-                    value={dueFilter}
-                    onChange={setDueFilter}
-                    options={[
-                      { value: "all", label: "Todos" },
-                      { value: "overdue", label: "Somente vencidos" },
-                      { value: "not_overdue", label: "Não vencidos" },
-                      { value: "with_due", label: "Com vencimento" },
-                      { value: "without_due", label: "Sem vencimento" },
-                    ]}
-                  />
-                </div>
-
-                <div className="xl:col-span-2">
-                  <DateFilter label="De" value={dateFrom} onChange={setDateFrom} />
-                </div>
-
-                <div className="xl:col-span-2">
-                  <DateFilter label="Até" value={dateTo} onChange={setDateTo} />
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm md:rounded-[30px] md:p-6">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                  <div className="text-sm font-semibold text-slate-900">Pedidos</div>
-                  <div className="mt-1 text-sm text-slate-600">
-                    {loading
-                      ? "Carregando..."
-                      : `${filtered.length} pedido(s) no filtro · ${selectedIds.size} selecionado(s)`}
-                  </div>
-                </div>
-
-                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
-                  <SecondaryActionButton
-                    onClick={toggleSelectAllFiltered}
-                    disabled={loading || filtered.length === 0}
-                    fullWidth
-                  >
-                    {filtered.length > 0 && filtered.every((o) => selectedIds.has(o.id))
-                      ? "Desmarcar todos"
-                      : "Selecionar todos"}
-                  </SecondaryActionButton>
-
-                  <PrimaryActionButton
-                    onClick={downloadSelectedXmlZip}
-                    disabled={downloadingZip || selectedIds.size === 0}
-                    fullWidth
-                  >
-                    {downloadingZip
-                      ? "Gerando ZIP..."
-                      : `Baixar XML (.zip)${selectedIds.size > 0 ? ` (${selectedIds.size})` : ""}`}
-                  </PrimaryActionButton>
-                </div>
-              </div>
-
-              {loading ? (
-                <div className="mt-6 text-sm text-slate-600">Carregando...</div>
-              ) : filtered.length === 0 ? (
-                <div className="mt-6 rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-600">
-                  Nenhum pedido encontrado.
-                </div>
-              ) : (
+          <div className="mt-4">
+            {loading ? (
+              <DeskEmpty>Carregando pedidos…</DeskEmpty>
+            ) : filtered.length === 0 ? (
+              <DeskEmpty>Nenhum pedido encontrado.</DeskEmpty>
+            ) : (() => {
+              const paged = deskPaginate(filtered, dPage, 20);
+              const allOn = filtered.length > 0 && filtered.every((o) => selectedIds.has(o.id));
+              return (
                 <>
-                  <div className="mt-6 hidden overflow-x-auto md:block">
-                    <table className="w-full border-separate border-spacing-0">
-                      <thead>
-                        <tr className="text-left text-xs text-slate-600">
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                            <input
-                              type="checkbox"
-                              checked={filtered.length > 0 && filtered.every((o) => selectedIds.has(o.id))}
-                              onChange={toggleSelectAllFiltered}
-                              className="h-4 w-4 rounded border-slate-300"
-                              aria-label="Selecionar todos os pedidos filtrados"
-                            />
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                            Pedido
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                            Status
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                            Operação
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                            Entrega
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                            Previsão
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                            Frete
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                            Vencimento
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                            Criado
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                            Enviado
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                            Aprovado
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3 text-right">
-                            Total
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3 text-right">
-                            Crédito
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3 text-right">
-                            A pagar
-                          </th>
-                          <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3"></th>
+                  <DeskTable minWidth={840} headers={[
+                    <input key="all" type="checkbox" checked={allOn} onChange={toggleSelectAllFiltered} className="h-5 w-5 accent-cyan-600" aria-label="Selecionar todos" />,
+                    "Pedido", "Entrega", "Andamento", "Pagamento", "Total", "",
+                  ]}>
+                    {paged.rows.map((o) => {
+                      const overdue = isOrderOverdue(o);
+                      const late = !!o.delivery_forecast && o.logistic_status !== "ENTREGUE" && o.delivery_forecast < todayYMD();
+                      const lt = logisticTone(o.logistic_status);
+                      return (
+                        <tr key={o.id} onClick={() => router.push(`/pedidos/${o.id}`)} className={[deskTrCls, "cursor-pointer"].join(" ")} title="Abrir pedido">
+                          <td className={deskTdCls + " w-10"} onClick={(e) => e.stopPropagation()}>
+                            <input type="checkbox" checked={selectedIds.has(o.id)} onChange={() => toggleSelectOrder(o.id)} className="h-5 w-5 accent-cyan-600" aria-label={`Selecionar pedido ${o.id}`} />
+                          </td>
+                          <td className={deskTdCls}>
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-slate-900">Pedido {shortCode(o.id)}</span>
+                              {o.edited_by_admin ? <DeskPill tone="blue">Editado</DeskPill> : null}
+                            </div>
+                            <div className="text-[13px] text-slate-500">Criado {fmtBR(o.created_at)}</div>
+                          </td>
+                          <td className={deskTdCls + " text-slate-700"}>
+                            <div className="whitespace-nowrap">{deliveryLabel(o.delivery_mode)}{o.delivery_mode === "FRETE" && Number(o.freight_fee ?? 0) > 0 ? ` · ${money(Number(o.freight_fee ?? 0))}` : ""}</div>
+                            <div className={["whitespace-nowrap text-[13px]", late ? "font-semibold text-red-600" : "text-slate-500"].join(" ")}>
+                              {o.delivery_forecast ? `Previsão ${forecastLabel(o.delivery_forecast)}${late ? " · atrasado" : ""}` : "Sem previsão"}
+                            </div>
+                          </td>
+                          <td className={deskTdCls}>
+                            <DeskPill tone={lt === "green" ? "green" : lt === "blue" ? "violet" : lt === "yellow" ? "amber" : "blue"}>{logisticLabel(o.logistic_status) === "—" ? "Recebido" : logisticLabel(o.logistic_status)}</DeskPill>
+                          </td>
+                          <td className={deskTdCls}>
+                            <DeskPill tone={o.is_paid ? "green" : overdue ? "red" : "amber"}>{o.is_paid ? "Pago" : overdue ? "Vencido" : "A pagar"}</DeskPill>
+                            {o.due_date ? <div className="mt-1 whitespace-nowrap text-[13px] text-slate-500">Vence {dueLabel(o.due_date)}</div> : null}
+                          </td>
+                          <td className={deskTdCls}>
+                            <div className="whitespace-nowrap font-bold text-slate-900">{money(Number(o.total_cost) || 0)}</div>
+                            {Number(o.credit_applied ?? 0) > 0 ? <div className="whitespace-nowrap text-[13px] text-slate-500">A pagar {money(Number(o.amount_due ?? 0) || 0)}</div> : null}
+                          </td>
+                          <td className={deskTdCls} onClick={(e) => e.stopPropagation()}>
+                            <DeskRowMenu items={[
+                              { label: "Ver pedido", onClick: () => router.push(`/pedidos/${o.id}`) },
+                              { label: generatingXmlIds.has(o.id) ? "Gerando XML…" : "Baixar XML", onClick: () => generateOrderXml(o), disabled: generatingXmlIds.has(o.id) },
+                            ]} />
+                          </td>
                         </tr>
-                      </thead>
-
-                      <tbody>
-                        {filtered.map((o) => {
-                          const freteTxt =
-                            o.delivery_mode === "FRETE"
-                              ? money(Number(o.freight_fee ?? 0))
-                              : "-";
-
-                          const isEdited = !!o.edited_by_admin;
-                          const overdue = isOrderOverdue(o);
-
-                          return (
-                            <tr
-                              key={o.id}
-                              className="cursor-pointer hover:bg-slate-50"
-                              onClick={() => router.push(`/pedidos/${o.id}`)}
-                              title="Abrir pedido"
-                            >
-                              <td
-                                className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={selectedIds.has(o.id)}
-                                  onChange={() => toggleSelectOrder(o.id)}
-                                  className="h-4 w-4 rounded border-slate-300"
-                                  aria-label={`Selecionar pedido ${o.id}`}
-                                />
-                              </td>
-                              <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top">
-                                <div className="flex items-center gap-2">
-                                  <div className="font-mono text-xs text-slate-600">{o.id}</div>
-                                  {isEdited ? <Badge tone="blue">Editado</Badge> : null}
-                                </div>
-
-                                {isEdited && o.edited_at ? (
-                                  <div className="mt-1 text-[11px] text-slate-500">
-                                    em {fmtBR(o.edited_at)}
-                                  </div>
-                                ) : null}
-                              </td>
-
-                              <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top">
-                                <Badge tone={statusTone(o.status)}>{o.status}</Badge>
-                              </td>
-
-                              <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top">
-                                <Badge tone={logisticTone(o.logistic_status)}>
-                                  {logisticLabel(o.logistic_status)}
-                                </Badge>
-                              </td>
-
-                              <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top text-sm text-slate-700">
-                                {deliveryLabel(o.delivery_mode)}
-                              </td>
-
-                              <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top">
-                                <div className="flex items-center gap-2">
-                                  <Badge tone={forecastTone(o.delivery_forecast, o.logistic_status)}>
-                                    {forecastLabel(o.delivery_forecast)}
-                                  </Badge>
-
-                                  {o.delivery_forecast &&
-                                  o.logistic_status !== "ENTREGUE" &&
-                                  o.delivery_forecast < todayYMD() ? (
-                                    <Badge tone="red">Atrasado</Badge>
-                                  ) : null}
-                                </div>
-                              </td>
-
-                              <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top text-sm text-slate-700">
-                                {freteTxt}
-                              </td>
-
-                              <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top">
-                                <div className="flex items-center gap-2">
-                                  <Badge tone={dueTone(o.due_date, o.is_paid)}>
-                                    {dueLabel(o.due_date)}
-                                  </Badge>
-
-                                  {o.due_date ? (
-                                    o.is_paid ? (
-                                      <Badge tone="green">Pago</Badge>
-                                    ) : overdue ? (
-                                      <Badge tone="red">Vencido</Badge>
-                                    ) : (
-                                      <Badge tone="green">OK</Badge>
-                                    )
-                                  ) : null}
-                                </div>
-                              </td>
-
-                              <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top text-sm text-slate-700">
-                                {fmtBR(o.created_at)}
-                              </td>
-
-                              <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top text-sm text-slate-700">
-                                {fmtBR(o.submitted_at)}
-                              </td>
-
-                              <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top text-sm text-slate-700">
-                                {fmtBR(o.approved_at)}
-                              </td>
-
-                              <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top text-right font-semibold text-slate-900">
-                                {money(Number(o.total_cost) || 0)}
-                              </td>
-
-                              <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top text-right font-semibold text-slate-900">
-                                {money(Number(o.credit_applied ?? 0) || 0)}
-                              </td>
-
-                              <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top text-right font-semibold text-slate-900">
-                                {money(Number(o.amount_due ?? 0) || 0)}
-                              </td>
-                              <td
-                                className="whitespace-nowrap border-b border-slate-100 px-4 py-4 align-top"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <button
-                                  disabled={generatingXmlIds.has(o.id)}
-                                  onClick={() => generateOrderXml(o)}
-                                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
-                                >
-                                  {generatingXmlIds.has(o.id) ? "Gerando..." : "XML"}
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-
-                    <div className="mt-4 text-xs text-slate-500">
-                      Clique em um pedido para abrir os detalhes.
-                    </div>
-                  </div>
-
-                  <div className="mt-6 space-y-3 md:hidden">
-                    {filtered.map((o) => (
-                      <MobileOrderCard
-                        key={o.id}
-                        order={o}
-                        onOpen={() => router.push(`/pedidos/${o.id}`)}
-                        onGenerateXml={() => generateOrderXml(o)}
-                        generatingXml={generatingXmlIds.has(o.id)}
-                        selected={selectedIds.has(o.id)}
-                        onToggleSelect={() => toggleSelectOrder(o.id)}
-                      />
-                    ))}
-
-                    <div className="text-center text-xs text-slate-500">
-                      Toque em um pedido para abrir os detalhes.
-                    </div>
-                  </div>
+                      );
+                    })}
+                  </DeskTable>
+                  <DeskPager page={paged.page} pages={paged.pages} total={filtered.length} shown={paged.rows.length} label="pedidos" onPage={setDPage} />
                 </>
-              )}
-            </div>
+              );
+            })()}
           </div>
-
-          <div className="order-1 xl:order-2">
-            <div className="xl:sticky xl:top-24">
-              <div className="rounded-[24px] border border-slate-200 bg-[linear-gradient(180deg,#ffffff_0%,#f8fbfd_100%)] p-4 shadow-sm md:rounded-[30px] md:p-6">
-                <div className="text-lg font-semibold tracking-[-0.02em] text-slate-900">
-                  Resumo exibido
-                </div>
-
-                <div className="mt-1 text-sm text-slate-600">
-                  Valores com base nos filtros aplicados.
-                </div>
-
-                <div className="mt-5 grid gap-3 md:gap-4">
-                  <SummaryBox
-                    title="Total exibido"
-                    value={money(totalGeral)}
-                    subtitle={`${filtered.length} pedido(s)`}
-                  />
-
-                  <SummaryBox
-                    title="Crédito aplicado"
-                    value={money(totalCreditoAplicado)}
-                  />
-
-                  <SummaryBox title="A pagar" value={money(totalAPagar)} />
-
-                  <div className="grid gap-3">
-                    <PrimaryActionButton
-                      onClick={() => router.push("/pedido")}
-                      fullWidth
-                    >
-                      Novo pedido
-                    </PrimaryActionButton>
-
-                    <SecondaryActionButton
-                      onClick={refresh}
-                      disabled={working || loading || !storeId}
-                      fullWidth
-                    >
-                      {working ? "Atualizando..." : "Atualizar dados"}
-                    </SecondaryActionButton>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        </DeskCard>
       </div>
     </PortalShell>
   );
