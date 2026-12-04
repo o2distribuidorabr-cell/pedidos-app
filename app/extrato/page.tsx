@@ -6,6 +6,10 @@ import { supabase } from "@/lib/supabaseClient";
 import PortalShell from "@/app/components/PortalShell";
 import { Card, Input, StatCard, Table, Badge } from "@/app/components/ui";
 import { MIconRefresh, mCardClass } from "@/app/components/mobileUi";
+import {
+  DeskHeader, DeskRefreshButton, DeskNotice, DeskKpis, DeskCard, DeskTable, DeskEmpty, DeskPill,
+  dIcons, deskSelectCls, deskBtnPrimary, deskLink, deskTdCls, deskTrCls,
+} from "@/app/components/desk";
 
 type LedgerRow = {
   id: number;
@@ -360,75 +364,63 @@ export default function ExtratoFranqueadoPage() {
       </div>
 
       {/* ===== Computador (layout original) ===== */}
+      {/* ===== Computador (layout novo) ===== */}
       <div className="hidden space-y-6 md:block">
-        {msg ? (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            {msg}
+        <DeskHeader
+          title="Extrato de crédito"
+          subtitle={`Entradas e saídas do saldo pré-pago${storeName !== "-" ? ` · ${storeName}` : ""}`}
+          actions={<DeskRefreshButton onClick={onReload} disabled={!storeId} />}
+        />
+
+        {msg ? <DeskNotice>{msg}</DeskNotice> : null}
+
+        <DeskKpis items={[
+          { label: "Saldo atual", value: money(balance), sub: "Disponível para usar em pedidos", icon: dIcons.money, tone: "cyan" },
+          { label: "Entradas no período", value: money(resumo.entradas), icon: dIcons.arrowRight, tone: "green" },
+          { label: "Saídas no período", value: `- ${money(resumo.saidas)}`, sub: `Saldo líquido ${money(resumo.net)}`, icon: dIcons.arrowLeft, tone: "red" },
+        ]} />
+
+        <DeskCard pad="p-5">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="block">
+              <span className="mb-1.5 block text-[14px] font-semibold text-slate-700">De</span>
+              <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className={deskSelectCls + " w-[180px]"} />
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-[14px] font-semibold text-slate-700">Até</span>
+              <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className={deskSelectCls + " w-[180px]"} />
+            </label>
+            <button type="button" onClick={() => storeId && loadLedger(storeId)} disabled={!storeId} className={deskBtnPrimary}>
+              Aplicar filtro
+            </button>
+            {dateFrom || dateTo ? (
+              <button type="button" className={deskLink + " mb-3"} onClick={() => { setDateFrom(""); setDateTo(""); }}>Limpar datas</button>
+            ) : null}
           </div>
-        ) : null}
 
-        <div className="rounded-[30px] border border-slate-200 bg-[linear-gradient(180deg,#fbfdff_0%,#f6fafc_100%)] p-5 shadow-sm md:p-6">
-          <SectionTitle
-            title="Visão geral do extrato"
-            subtitle="Acompanhe entradas, saídas e saldo líquido do período"
-            right={
-              <SecondaryActionButton onClick={onReload} disabled={!storeId}>
-                Recarregar
-              </SecondaryActionButton>
-            }
-          />
-
-          <div className="mt-6 grid gap-4 md:grid-cols-3">
-            <StatCard label="Entradas" value={money(resumo.entradas)} />
-            <StatCard label="Saídas" value={`- ${money(resumo.saidas)}`} />
-            <StatCard label="Saldo líquido no período" value={money(resumo.net)} />
-          </div>
-        </div>
-
-        <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-          <SectionTitle
-            title="Filtros"
-            subtitle="Refine os lançamentos por período"
-            right={
-              <div className="flex flex-wrap gap-2">
-                <PrimaryActionButton onClick={() => storeId && loadLedger(storeId)} disabled={!storeId}>
-                  Aplicar filtros
-                </PrimaryActionButton>
-                <SecondaryActionButton onClick={onReload} disabled={!storeId}>
-                  Atualizar
-                </SecondaryActionButton>
-              </div>
-            }
-          />
-
-          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-            <Input label="De" type="date" value={dateFrom} onChange={setDateFrom} />
-            <Input label="Até" type="date" value={dateTo} onChange={setDateTo} />
-            <div className="flex items-end">
-              <div className="w-full rounded-[22px] border border-slate-200 bg-slate-50 px-4 py-3">
-                <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Saldo atual
-                </div>
-                <div className="mt-1 text-lg font-semibold text-slate-900">{money(balance)}</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-          <SectionTitle
-            title="Lançamentos"
-            subtitle="Créditos e débitos lançados no seu extrato"
-          />
-
-          <div className="mt-6">
+          <div className="mt-5">
             {rows.length === 0 ? (
-              <div className="text-sm text-slate-500">Nenhum lançamento encontrado.</div>
+              <DeskEmpty>Nenhum lançamento encontrado.</DeskEmpty>
             ) : (
-              <Table headers={headers} rows={tableRows} />
+              <DeskTable minWidth={0} headers={["Data", "Tipo", "Descrição", <span key="v" className="block text-right">Valor</span>]}>
+                {rows.map((r) => {
+                  const amt = Number(r.amount ?? 0) || 0;
+                  const isCredit = amt >= 0;
+                  return (
+                    <tr key={r.id} className={deskTrCls}>
+                      <td className={deskTdCls + " whitespace-nowrap text-slate-700"}>{fmtBR(r.created_at)}</td>
+                      <td className={deskTdCls}><DeskPill tone={isCredit ? "green" : "red"}>{isCredit ? "Crédito" : "Débito/Ajuste"}</DeskPill></td>
+                      <td className={deskTdCls + " text-slate-700"}>{r.note ?? "-"}</td>
+                      <td className={deskTdCls + " whitespace-nowrap text-right font-bold " + (isCredit ? "text-emerald-700" : "text-red-700")}>
+                        {isCredit ? `+ ${money(amt)}` : `- ${money(Math.abs(amt))}`}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </DeskTable>
             )}
           </div>
-        </div>
+        </DeskCard>
       </div>
       </>
     </PortalShell>
