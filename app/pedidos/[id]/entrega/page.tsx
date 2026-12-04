@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import L from "leaflet";
 import PortalShell from "@/app/components/PortalShell";
 import { PageHeader, Badge } from "@/app/components/ui";
+import { MIconRefresh, shortCode } from "@/app/components/mobileUi";
 
 type DeliveryStatus = "PENDENTE" | "EM_SEPARACAO" | "SAIU_PARA_ENTREGA" | "ENTREGUE" | "OCORRENCIA";
 type TrackingStatus = "PENDENTE" | "ATIVO" | "PAUSADO" | "ENCERRADO";
@@ -393,7 +394,26 @@ export default function PedidoEntregaPage({ params }: Props) {
 
   return (
     <PortalShell title="Pedidos" subtitle="Acompanhamento da entrega">
-      <div className="space-y-6">
+      <div className="space-y-6 max-md:space-y-3">
+        {/* Celular: cabeçalho de app */}
+        <div className="-mx-4 -mt-4 flex items-center gap-2 border-b border-slate-100 bg-white px-2 py-2 md:hidden">
+          <button type="button" onClick={() => window.history.back()} aria-label="Voltar"
+            className="grid h-11 w-11 place-items-center rounded-xl text-slate-700 active:bg-slate-100">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6"><path d="M15 18l-6-6 6-6" /></svg>
+          </button>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[18px] font-bold text-slate-900">Entrega {shortCode(id)}</div>
+            <div className="truncate text-[13px] text-slate-500">
+              {isLive ? "Ao vivo · " : ""}atualiza sozinho a cada 3 segundos
+            </div>
+          </div>
+          <button type="button" onClick={() => loadData(true)} disabled={refreshing} aria-label="Atualizar"
+            className="grid h-11 w-11 place-items-center rounded-xl text-cyan-700 active:bg-slate-100 disabled:opacity-50">
+            <span className={refreshing ? "animate-spin" : ""}><MIconRefresh /></span>
+          </button>
+        </div>
+
+        <div className="max-md:hidden">
         <PageHeader
           title={`Entrega do pedido ${id.slice(0, 8)}`}
           subtitle="Acompanhe o andamento da entrega em tempo real."
@@ -406,6 +426,7 @@ export default function PedidoEntregaPage({ params }: Props) {
             </div>
           }
         />
+        </div>
 
         {message ? (
           <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6">
@@ -414,7 +435,7 @@ export default function PedidoEntregaPage({ params }: Props) {
         ) : null}
 
         {/* Card principal com status e código */}
-        <div className="rounded-[30px] border border-slate-200 bg-[linear-gradient(180deg,#fbfdff_0%,#f6fafc_100%)] p-5 shadow-sm md:p-6">
+        <div className="rounded-[30px] border border-slate-200 bg-[linear-gradient(180deg,#fbfdff_0%,#f6fafc_100%)] p-5 shadow-sm max-md:rounded-[22px] max-md:p-4 md:p-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -443,7 +464,7 @@ export default function PedidoEntregaPage({ params }: Props) {
                 ) : null}
               </div>
 
-              <div className="mt-4 text-sm leading-7 text-slate-700">
+              <div className="mt-4 text-sm leading-7 text-slate-700 max-md:mt-3 max-md:text-[15px] max-md:leading-7">
                 <div><span className="font-semibold text-slate-900">Loja:</span> {storeLabel}</div>
                 <div><span className="font-semibold text-slate-900">Saiu para entrega:</span> {formatDateTime(overview?.delivery_started_at)}</div>
                 <div><span className="font-semibold text-slate-900">Última atualização:</span> {formatDateTime(lastSeenAt)} {lastSeenAt ? `(${formatRelativeFromNow(lastSeenAt)})` : ""}</div>
@@ -452,7 +473,7 @@ export default function PedidoEntregaPage({ params }: Props) {
             </div>
 
             {/* Card de confirmação — diferente para retirada, entrega e rota múltipla */}
-            <div className="w-full max-w-sm rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="w-full max-w-sm rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm max-md:max-w-none max-md:rounded-[18px]">
               {isPickup ? (
                 /* RETIRADA: mostra código + campo para confirmar */
                 isPickupConfirmed ? (
@@ -569,7 +590,7 @@ export default function PedidoEntregaPage({ params }: Props) {
 
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="space-y-6">
-            <div className="grid gap-4 md:grid-cols-4">
+            <div className="hidden gap-4 md:grid md:grid-cols-4">
               <MetricCard title="Status da entrega" value={getDeliveryLabel(overview?.delivery_status ?? "PENDENTE")} />
               <MetricCard title="Rastreio" value={getTrackingLabel(overview?.tracking_status ?? null)} />
               {isMultiStop ? (
@@ -581,13 +602,13 @@ export default function PedidoEntregaPage({ params }: Props) {
             </div>
 
             {/* Mapa */}
-            <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6">
+            <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm max-md:rounded-[22px] max-md:p-4 md:p-6">
               <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
                 <div>
                   <div className="text-sm font-semibold text-slate-900">Mapa da entrega</div>
                   <div className="mt-1 text-sm text-slate-600">Posição atual do motorista com atualização automática.</div>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 max-md:grid max-md:grid-cols-2 max-md:[&_button]:w-full max-md:[&_button]:px-2">
                   <SecondaryActionButton onClick={() => setFollowVehicle((prev) => !prev)}>
                     {followVehicle ? "Seguindo veículo" : "Mapa livre"}
                   </SecondaryActionButton>
@@ -600,8 +621,8 @@ export default function PedidoEntregaPage({ params }: Props) {
               </div>
 
               {center ? (
-                <div className="mt-6 overflow-hidden rounded-[24px] border border-slate-200">
-                  <div className="h-[480px] w-full">
+                <div className="mt-6 overflow-hidden rounded-[24px] border border-slate-200 max-md:mt-4 max-md:rounded-[18px]">
+                  <div className="h-[480px] w-full max-md:h-[340px]">
                     <MapContainer center={center} zoom={16} scrollWheelZoom style={{ height: "100%", width: "100%" }}>
                       <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
                       <RecenterMap center={center} followVehicle={followVehicle} />
@@ -648,9 +669,9 @@ export default function PedidoEntregaPage({ params }: Props) {
             </div>
 
             {/* Linha do tempo */}
-            <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-              <div className="text-sm font-semibold text-slate-900">Linha do tempo da entrega</div>
-              <div className="mt-6 grid gap-4 md:grid-cols-2">
+            <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm max-md:rounded-[22px] max-md:p-4 md:p-6">
+              <div className="text-sm font-semibold text-slate-900 max-md:text-[16px] max-md:font-bold">Linha do tempo da entrega</div>
+              <div className="mt-6 grid gap-4 max-md:mt-3 max-md:grid-cols-2 max-md:gap-2 md:grid-cols-2">
                 <div className="rounded-[22px] border border-slate-200 bg-slate-50 p-4">
                   <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Pedido criado</div>
                   <div className="mt-2 text-sm font-semibold text-slate-900">{formatDateTime(overview?.order_created_at)}</div>
@@ -675,9 +696,9 @@ export default function PedidoEntregaPage({ params }: Props) {
           {/* Sidebar */}
           <div>
             <div className="xl:sticky xl:top-24">
-              <div className="rounded-[30px] border border-slate-200 bg-[linear-gradient(180deg,#ffffff_0%,#f8fbfd_100%)] p-5 shadow-sm md:p-6">
-                <div className="text-lg font-semibold tracking-[-0.02em] text-slate-900">Ações</div>
-                <div className="mt-6 grid gap-3">
+              <div className="rounded-[30px] border border-slate-200 bg-[linear-gradient(180deg,#ffffff_0%,#f8fbfd_100%)] p-5 shadow-sm max-md:rounded-[22px] max-md:p-4 md:p-6">
+                <div className="text-lg font-semibold tracking-[-0.02em] text-slate-900 max-md:hidden">Ações</div>
+                <div className="mt-6 grid gap-3 max-md:hidden">
                   <SecondaryActionButton onClick={() => loadData(true)} disabled={refreshing}>
                     {refreshing ? "Atualizando..." : "Atualizar entrega"}
                   </SecondaryActionButton>
@@ -687,7 +708,7 @@ export default function PedidoEntregaPage({ params }: Props) {
                   </PrimaryActionButton>
                 </div>
 
-                <div className="mt-6 rounded-[22px] border border-slate-200 bg-white p-4">
+                <div className="mt-6 rounded-[22px] border border-slate-200 bg-white p-4 max-md:mt-0 max-md:border-0 max-md:p-0">
                   <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Motorista</div>
                   <div className="mt-3 space-y-2 text-sm text-slate-700">
                     <div className="flex items-center justify-between gap-3"><span>Nome</span><span className="font-semibold text-slate-900">{overview?.delivery_driver_name || "Não informado"}</span></div>
@@ -697,7 +718,7 @@ export default function PedidoEntregaPage({ params }: Props) {
 
                 {/* Código na sidebar */}
                 {(isPickupConfirmed || isDeliveryConfirmed) ? (
-                  <div className="mt-4 rounded-[22px] border border-green-200 bg-green-50 p-4">
+                  <div className="mt-4 rounded-[22px] border border-green-200 bg-green-50 p-4 max-md:hidden">
                     <div className="text-xs font-semibold uppercase tracking-wide text-green-600">
                       {isPickup ? "Retirada confirmada" : "Entrega confirmada"}
                     </div>
@@ -710,7 +731,7 @@ export default function PedidoEntregaPage({ params }: Props) {
                     </div>
                   </div>
                 ) : (
-                  <div className="mt-4 rounded-[22px] border border-cyan-200 bg-cyan-50 p-4">
+                  <div className="mt-4 rounded-[22px] border border-cyan-200 bg-cyan-50 p-4 max-md:hidden">
                     <div className="text-xs font-semibold uppercase tracking-wide text-cyan-600">
                       {isPickup ? "Código de retirada" : isMultiStop ? `Código — Parada ${routeInfo!.stopOrder}` : "Código de confirmação"}
                     </div>
@@ -726,7 +747,7 @@ export default function PedidoEntregaPage({ params }: Props) {
                   </div>
                 )}
 
-                <div className="mt-4 rounded-[22px] border border-slate-200 bg-white p-4">
+                <div className="mt-4 rounded-[22px] border border-slate-200 bg-white p-4 max-md:hidden">
                   <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Posição atual</div>
                   <div className="mt-3 space-y-2 text-sm text-slate-700">
                     <div className="flex items-center justify-between gap-3"><span>Latitude</span><span className="font-semibold text-slate-900">{formatCoord(lastLat)}</span></div>
@@ -736,7 +757,7 @@ export default function PedidoEntregaPage({ params }: Props) {
                   </div>
                 </div>
 
-                <div className="mt-4 rounded-[22px] border border-slate-200 bg-white p-4">
+                <div className="mt-4 rounded-[22px] border border-slate-200 bg-white p-4 max-md:hidden">
                   <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Atualização automática</div>
                   <div className="mt-3 text-sm text-slate-600">Esta tela atualiza a cada 3 segundos com a última posição enviada pelo motorista.</div>
                 </div>

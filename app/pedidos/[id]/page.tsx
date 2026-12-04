@@ -6,6 +6,22 @@ import { supabase } from "@/lib/supabaseClient";
 
 import PortalShell from "@/app/components/PortalShell";
 import { PageHeader, Card, Badge } from "@/app/components/ui";
+import { MPill, MSheet, MChip, MSectionLabel, MActionButton, MIconRefresh, MIconTruck, MIconChevronRight, mCardClass, shortCode } from "@/app/components/mobileUi";
+
+function mDetDT(v: string | null | undefined) {
+  if (!v) return "-";
+  const d = new Date(v);
+  return isNaN(d.getTime()) ? String(v) : d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+}
+
+function mDetStatusLabel(s: string) {
+  const v = String(s || "").toLowerCase();
+  if (v === "approved") return "Aprovado";
+  if (v === "submitted") return "Enviado";
+  if (v === "rejected") return "Recusado";
+  if (v === "draft") return "Rascunho";
+  return s || "-";
+}
 
 type OrderRow = {
   id: string;
@@ -413,6 +429,7 @@ export default function PedidoDetalhePage() {
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
   const [msg, setMsg] = useState("");
+  const [mShowOriginal, setMShowOriginal] = useState(false);
 
   const [disputeModalOpen, setDisputeModalOpen] = useState(false);
   const [disputeReason, setDisputeReason] = useState("");
@@ -629,7 +646,277 @@ export default function PedidoDetalhePage() {
 
   return (
     <PortalShell title="Pedidos" subtitle="Detalhe do pedido">
-      <div className="space-y-4 md:space-y-6">
+      <>
+      {/* ===== Celular (layout de app) ===== */}
+      <div className="-mx-4 -my-4 md:hidden">
+        <div className="flex items-center gap-2 border-b border-slate-100 bg-white px-2 py-2">
+          <button type="button" onClick={() => router.push(backTo)} aria-label="Voltar"
+            className="grid h-11 w-11 place-items-center rounded-xl text-slate-700 active:bg-slate-100">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6"><path d="M15 18l-6-6 6-6" /></svg>
+          </button>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[18px] font-bold text-slate-900">Pedido {orderId ? shortCode(orderId) : ""}</div>
+            {order ? <div className="truncate text-[13px] text-slate-500">Criado em {mDetDT(order.created_at)}</div> : null}
+          </div>
+          <button type="button" onClick={refresh} disabled={working || loading} aria-label="Atualizar"
+            className="grid h-11 w-11 place-items-center rounded-xl text-cyan-700 active:bg-slate-100 disabled:opacity-50">
+            <span className={working ? "animate-spin" : ""}><MIconRefresh /></span>
+          </button>
+        </div>
+
+        <div className="min-h-[70vh] space-y-3 bg-slate-50 px-4 pb-6 pt-4">
+          {msg ? (
+            <div className="whitespace-pre-wrap rounded-2xl border border-red-200 bg-red-50 p-4 text-[15px] text-red-700">{msg}</div>
+          ) : null}
+
+          {loading ? (
+            <div className={mCardClass + " text-center text-[15px] text-slate-500"}>Carregando...</div>
+          ) : !order ? (
+            <div className={mCardClass + " text-center text-[15px] text-slate-500"}>Pedido não encontrado.</div>
+          ) : (
+            <>
+              {order.status === "awaiting_payment" ? <AwaitingPaymentBanner orderId={orderId!} /> : null}
+
+              {order.logistic_status === "ENTREGUE" ? (
+                <div className={[
+                  "rounded-[22px] border p-4",
+                  effectiveConfirmationStatus === "CONTESTADA" ? "border-orange-200 bg-orange-50"
+                    : effectiveConfirmationStatus === "CONFIRMADA_AUTOMATICAMENTE" ? "border-green-200 bg-green-50"
+                    : "border-amber-200 bg-amber-50",
+                ].join(" ")}>
+                  {effectiveConfirmationStatus === "CONTESTADA" ? (
+                    <>
+                      <div className="text-[16px] font-bold text-orange-800">Entrega contestada</div>
+                      {order.delivery_disputed_at ? <div className="mt-1 text-[14px] text-orange-700">Em {mDetDT(order.delivery_disputed_at)}</div> : null}
+                      {order.delivery_dispute_reason ? <div className="mt-1 text-[14px] text-orange-800">Motivo: <b>{order.delivery_dispute_reason}</b></div> : null}
+                      {order.delivery_dispute_notes ? <div className="mt-1 text-[14px] text-orange-700">{order.delivery_dispute_notes}</div> : null}
+                      <div className="mt-2 text-[13px] text-orange-600">Nossa equipe analisará a contestação e entrará em contato em breve.</div>
+                    </>
+                  ) : effectiveConfirmationStatus === "CONFIRMADA_AUTOMATICAMENTE" ? (
+                    <>
+                      <div className="text-[16px] font-bold text-green-800">Entrega confirmada</div>
+                      <div className="mt-1 text-[14px] text-green-700">O prazo de contestação expirou e a entrega foi confirmada automaticamente.</div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="text-[16px] font-bold text-amber-900">Pedido entregue</div>
+                      <div className="mt-1 text-[14px] text-amber-800">
+                        Se algo veio errado, você pode contestar até <b>{disputeDeadlineLabel ?? "—"}</b>. Depois disso a entrega é confirmada automaticamente.
+                      </div>
+                    </>
+                  )}
+                  {effectiveConfirmationStatus === "AGUARDANDO_CONTESTACAO" ? (
+                    <div className="mt-3">
+                      <MActionButton solid={false} disabled={!canDispute}
+                        onClick={() => { setDisputeError(""); setDisputeReason(""); setDisputeNotes(""); setDisputeModalOpen(true); }}>
+                        Contestar entrega
+                      </MActionButton>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {/* resumo */}
+              <div className="rounded-[22px] bg-gradient-to-br from-cyan-600 to-cyan-800 p-5 text-white shadow-[0_10px_30px_rgba(8,145,178,0.30)]">
+                <div className="text-[14px] font-medium text-cyan-100">Total do pedido</div>
+                <div className="mt-1 text-[32px] font-extrabold leading-tight tracking-[-0.02em]">{money(totalLiquido)}</div>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  <span className="rounded-full bg-white/20 px-2.5 py-1 text-[13px] font-semibold">
+                    {order.status === "awaiting_payment" ? "Aguardando pagamento" : mDetStatusLabel(order.status)}
+                  </span>
+                  {order.logistic_status ? (
+                    <span className="rounded-full bg-white/20 px-2.5 py-1 text-[13px] font-semibold">{logisticLabel(order.logistic_status)}</span>
+                  ) : null}
+                  <span className={["rounded-full px-2.5 py-1 text-[13px] font-semibold", order.is_paid ? "bg-green-400/30" : overdue ? "bg-red-500/40" : "bg-white/20"].join(" ")}>
+                    {order.is_paid ? "Pago" : overdue ? "Vencido" : "Pagamento pendente"}
+                  </span>
+                  {edited ? <span className="rounded-full bg-white/20 px-2.5 py-1 text-[13px] font-semibold">Ajustado pela O2</span> : null}
+                </div>
+              </div>
+
+              <MActionButton disabled={!canTrackDelivery} onClick={() => router.push(`/pedidos/${order.id}/entrega`)}>
+                <MIconTruck /> Acompanhar entrega
+              </MActionButton>
+              {!canTrackDelivery ? (
+                <div className="px-1 text-[13px] leading-5 text-slate-500">
+                  O acompanhamento é liberado quando o pedido entrar em separação, sair para entrega ou for entregue.
+                </div>
+              ) : null}
+
+              {/* entrega e pagamento */}
+              <div className={mCardClass}>
+                <div className="px-1 text-[16px] font-bold text-slate-900">Entrega e pagamento</div>
+                <div className="mt-2 divide-y divide-slate-100 px-1 text-[15px]">
+                  {[
+                    { k: "Modalidade", v: deliveryLabel(order.delivery_mode) },
+                    { k: "Previsão de entrega", v: fmtYMD(order.delivery_forecast), red: forecastOverdue },
+                    { k: "Status da entrega", v: deliveryTrackingLabel(order.delivery_status) },
+                    { k: "Vencimento", v: fmtYMD(order.due_date), red: overdue },
+                    { k: "Pagamento", v: order.is_paid ? `Pago${order.paid_at ? " · " + mDetDT(order.paid_at) : ""}` : order.payment_method ?? "Não pago" },
+                  ].map((r) => (
+                    <div key={r.k} className="flex items-start justify-between gap-3 py-2.5">
+                      <span className="text-slate-500">{r.k}</span>
+                      <span className={["text-right font-semibold", r.red ? "text-red-600" : "text-slate-900"].join(" ")}>{r.v}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* valores */}
+              <div className={mCardClass}>
+                <div className="px-1 text-[16px] font-bold text-slate-900">Valores</div>
+                <div className="mt-2 space-y-2 px-1 text-[15px]">
+                  <div className="flex justify-between gap-3"><span className="text-slate-500">Itens</span><span className="text-slate-900">{money(totalItens)}</span></div>
+                  <div className="flex justify-between gap-3"><span className="text-slate-500">Frete</span><span className="text-slate-900">{money(frete)}</span></div>
+                  {creditApplied > 0 ? (
+                    <div className="flex justify-between gap-3"><span className="text-slate-500">Crédito abatido</span><span className="text-green-700">- {money(creditApplied)}</span></div>
+                  ) : null}
+                  <div className="flex justify-between gap-3 border-t border-slate-100 pt-2">
+                    <span className="font-bold text-slate-900">Total líquido</span>
+                    <span className="text-[18px] font-extrabold text-slate-900">{money(totalLiquido)}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* itens */}
+              <div className={mCardClass}>
+                <div className="flex items-center justify-between px-1">
+                  <div className="text-[16px] font-bold text-slate-900">Itens ({items.length})</div>
+                  {edited ? <MPill tone="blue">Ajustado</MPill> : null}
+                </div>
+                {items.length === 0 ? (
+                  <div className="mt-2 px-1 text-[15px] text-slate-500">Nenhum item.</div>
+                ) : (
+                  <div className="mt-1 divide-y divide-slate-100">
+                    {items.map((it) => {
+                      const prod = getProduct(it.products);
+                      const unitCost = Number(it.unit_cost ?? 0) || 0;
+                      const qty = Number(it.qty ?? 0) || 0;
+                      return (
+                        <div key={it.id} className="flex items-start justify-between gap-3 px-1 py-3">
+                          <div className="min-w-0">
+                            <div className="break-words text-[15px] font-semibold text-slate-900">{prod?.name ?? "-"}</div>
+                            <div className="text-[13px] text-slate-500">
+                              {qty} {prod?.unit ?? it.unit ?? ""} × {money(unitCost)}{prod?.sku ? ` · ${prod.sku}` : ""}
+                            </div>
+                          </div>
+                          <div className="shrink-0 text-[15px] font-bold text-slate-900">{money(qty * unitCost)}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {edited && originalItems && originalItems.length > 0 ? (
+                <div className={mCardClass}>
+                  <button type="button" onClick={() => setMShowOriginal((v) => !v)} className="flex w-full items-center justify-between gap-3 px-1 text-left">
+                    <div className="min-w-0">
+                      <div className="text-[16px] font-bold text-slate-900">Pedido original ({originalItems.length})</div>
+                      <div className="text-[13px] text-slate-500">Antes do ajuste · total {money(originalTotal)}</div>
+                    </div>
+                    <span className={["text-slate-400 transition", mShowOriginal ? "rotate-90" : ""].join(" ")}><MIconChevronRight /></span>
+                  </button>
+                  {mShowOriginal ? (
+                    <div className="mt-1 divide-y divide-slate-100">
+                      {originalItems.map((it) => {
+                        const unitCost = Number(it.unit_cost ?? 0) || 0;
+                        const qty = Number(it.qty ?? 0) || 0;
+                        return (
+                          <div key={it.id} className="flex items-start justify-between gap-3 px-1 py-3">
+                            <div className="min-w-0">
+                              <div className="break-words text-[15px] font-semibold text-slate-700">{it.name ?? "-"}</div>
+                              <div className="text-[13px] text-slate-500">{qty} {it.product_unit ?? it.unit ?? ""} × {money(unitCost)}</div>
+                            </div>
+                            <div className="shrink-0 text-[15px] font-semibold text-slate-700">{money(qty * unitCost)}</div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {/* linha do tempo */}
+              <div className={mCardClass}>
+                <div className="px-1 text-[16px] font-bold text-slate-900">Linha do tempo</div>
+                <div className="mt-3 space-y-3 px-1">
+                  {[
+                    { k: "Criado", v: order.created_at },
+                    { k: "Enviado", v: order.submitted_at },
+                    { k: "Aprovado", v: order.approved_at },
+                    ...(edited ? [{ k: "Ajustado pela O2", v: order.edited_at }] : []),
+                    ...(order.delivered_at ? [{ k: "Entregue", v: order.delivered_at }] : []),
+                  ].map((s) => (
+                    <div key={s.k} className="flex items-center gap-3">
+                      <span className={["h-3 w-3 shrink-0 rounded-full", s.v ? "bg-cyan-600" : "border-2 border-slate-300 bg-white"].join(" ")} />
+                      <span className={["flex-1 text-[15px]", s.v ? "font-semibold text-slate-900" : "text-slate-400"].join(" ")}>{s.k}</span>
+                      <span className="text-[14px] text-slate-500">{s.v ? mDetDT(s.v) : "—"}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {order.notes ? (
+                <div className={mCardClass}>
+                  <div className="px-1 text-[16px] font-bold text-slate-900">Observações</div>
+                  <div className="mt-2 whitespace-pre-wrap px-1 text-[15px] leading-6 text-slate-700">{order.notes}</div>
+                </div>
+              ) : null}
+
+              {focusDoc?.reference ? (
+                <div className="rounded-[22px] border border-emerald-200 bg-emerald-50 p-4">
+                  <div className="text-[16px] font-bold text-emerald-800">Nota fiscal</div>
+                  <div className="mt-1 text-[14px] text-emerald-700">
+                    {focusDoc.numero ? <>Nº {focusDoc.numero}{focusDoc.serie ? ` · Série ${focusDoc.serie}` : ""} · </> : null}
+                    <span className="capitalize">{focusDoc.status || "emitida"}</span>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <a href={`/api/focus/nfe/danfe?reference=${encodeURIComponent(focusDoc.reference)}`} target="_blank" rel="noreferrer"
+                      className="flex h-12 items-center justify-center rounded-xl bg-emerald-600 text-[16px] font-bold text-white">
+                      Baixar DANFE
+                    </a>
+                    <a href={`/api/focus/nfe/xml?reference=${encodeURIComponent(focusDoc.reference)}`} target="_blank" rel="noreferrer"
+                      className="flex h-12 items-center justify-center rounded-xl border border-emerald-300 bg-white text-[16px] font-bold text-emerald-700">
+                      Baixar XML
+                    </a>
+                  </div>
+                </div>
+              ) : null}
+            </>
+          )}
+        </div>
+
+        <MSheet open={disputeModalOpen} onClose={() => { if (!disputeSubmitting) setDisputeModalOpen(false); }} title="Contestar entrega">
+          <div className="text-[15px] text-slate-600">Escolha o motivo e conte o que aconteceu.</div>
+          <MSectionLabel>Motivo</MSectionLabel>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {DISPUTE_REASONS.map((r) => (
+              <MChip key={r} active={disputeReason === r} onClick={() => setDisputeReason(r)}>{r}</MChip>
+            ))}
+          </div>
+          <MSectionLabel>Observação (opcional)</MSectionLabel>
+          <textarea value={disputeNotes} onChange={(e) => setDisputeNotes(e.target.value)} rows={3}
+            placeholder="Descreva a divergência com mais detalhes..."
+            className="mt-2 w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[16px] text-slate-900 outline-none focus:border-cyan-500" />
+          {disputeError ? (
+            <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[14px] text-red-700">{disputeError}</div>
+          ) : null}
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <button type="button" onClick={() => setDisputeModalOpen(false)} disabled={disputeSubmitting}
+              className="h-12 rounded-xl border border-slate-200 font-semibold text-slate-700 disabled:opacity-50">
+              Cancelar
+            </button>
+            <button type="button" onClick={handleContestar} disabled={disputeSubmitting || !disputeReason}
+              className="h-12 rounded-xl bg-cyan-600 font-semibold text-white disabled:opacity-50">
+              {disputeSubmitting ? "Registrando..." : "Confirmar"}
+            </button>
+          </div>
+        </MSheet>
+      </div>
+
+      {/* ===== Computador (layout original) ===== */}
+      <div className="hidden space-y-4 md:block md:space-y-6">
         <PageHeader
           title="Detalhe do pedido"
           subtitle={orderId ? `ID: ${orderId}` : "—"}
@@ -1327,6 +1614,7 @@ export default function PedidoDetalhePage() {
           </>
         )}
       </div>
+      </>
     </PortalShell>
   );
 }
