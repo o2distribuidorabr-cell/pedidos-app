@@ -396,6 +396,7 @@ export default function FinanceiroFranqueadoPage() {
   const [dateTo, setDateTo] = useState<string>("");
   const [dueFilter, setDueFilter] = useState<string>("all");
   const [mFinFilterOpen, setMFinFilterOpen] = useState(false);
+  const [mPixCopied, setMPixCopied] = useState(false);
   const mFinFiltersOn = paidFilter !== "all" || statusFilter !== "all" || deliveryFilter !== "all" || dueFilter !== "all" || !!dateFrom || !!dateTo;
 
   const [userEmail, setUserEmail] = useState<string>("");
@@ -2078,7 +2079,157 @@ export default function FinanceiroFranqueadoPage() {
       </div>
 
         {pixOpen ? (
-          <div className="fixed inset-0 z-[60] bg-black/40" role="dialog" aria-modal="true">
+          <div className="fixed inset-0 z-[70] flex flex-col bg-slate-50 md:hidden" role="dialog" aria-modal="true">
+            <div className="flex items-center gap-2 border-b border-slate-100 bg-white px-2 pb-2 pt-[calc(8px+env(safe-area-inset-top))]">
+              <button type="button" onClick={closePixModal} aria-label="Fechar"
+                className="grid h-11 w-11 place-items-center rounded-xl text-slate-700 active:bg-slate-100">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6"><path d="M18 6L6 18M6 6l12 12" /></svg>
+              </button>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[18px] font-bold text-slate-900">Pagar com PIX</div>
+                <div className="truncate text-[13px] text-slate-500">
+                  Pedido {pixOrderId ? shortCode(pixOrderId) : "—"} · {providerLabel(pixData?.gateway || pixProvider)}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex-1 space-y-3 overflow-y-auto px-4 pb-6 pt-4">
+              {pixLoading ? (
+                <div className={mCardClass + " py-10 text-center"}>
+                  <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-cyan-100 border-t-cyan-600" />
+                  <div className="mt-3 text-[16px] font-semibold text-slate-700">Gerando QR Code…</div>
+                </div>
+              ) : null}
+
+              {!pixLoading && pixErr ? (
+                <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-red-700">
+                  <div className="text-[16px] font-bold">Não foi possível gerar o PIX</div>
+                  <div className="mt-1 break-words text-[14px]">{pixErr}</div>
+                </div>
+              ) : null}
+
+              {!pixLoading && pixData ? (
+                <>
+                  {/* valor + status */}
+                  <div className={mCardClass + " text-center"}>
+                    {pixAmountUsed != null ? (
+                      <>
+                        <div className="text-[14px] text-slate-500">Valor a pagar</div>
+                        <div className="text-[32px] font-extrabold leading-tight tracking-[-0.02em] text-slate-900">{money(pixAmountUsed)}</div>
+                      </>
+                    ) : null}
+
+                    <div className="mt-3 flex justify-center">
+                      {poll.state === "approved" ? (
+                        <span className="rounded-full bg-green-100 px-3 py-1.5 text-[15px] font-bold text-green-700">✅ Pagamento confirmado</span>
+                      ) : poll.state === "expired" ? (
+                        <span className="rounded-full bg-red-100 px-3 py-1.5 text-[15px] font-bold text-red-700">QR expirado — gere um novo PIX</span>
+                      ) : poll.state === "failed" ? (
+                        <span className="rounded-full bg-red-100 px-3 py-1.5 text-[15px] font-bold text-red-700">Falha ao checar status</span>
+                      ) : poll.state === "checking" ? (
+                        <span className="flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1.5 text-[15px] font-bold text-amber-800">
+                          <span className="h-2 w-2 animate-pulse rounded-full bg-amber-500" /> Aguardando pagamento…
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-slate-100 px-3 py-1.5 text-[15px] font-semibold text-slate-600">—</span>
+                      )}
+                    </div>
+
+                    {pixData.operationalExpiresAt ? (
+                      <div className="mt-2 text-[14px] text-slate-600">
+                        Válido por <b>{countdownMs == null ? "—" : countdownMs <= 0 ? "expirado" : fmtMMSS(countdownMs)}</b>
+                      </div>
+                    ) : null}
+
+                    {poll.state === "failed" && poll.message ? (
+                      <div className="mt-3 break-words rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-left text-[13px] text-red-700">{poll.message}</div>
+                    ) : null}
+
+                    {pixData.gateway === "ASAAS" ? (
+                      <div className="mt-2 text-[13px] text-slate-500">No Asaas, multa e juros são aplicados conforme o vencimento da cobrança.</div>
+                    ) : null}
+                  </div>
+
+                  {/* QR */}
+                  {!!pixData.qrCodeBase64 ? (
+                    <div className={mCardClass}>
+                      <div className="text-center text-[15px] font-semibold text-slate-700">Escaneie no app do seu banco</div>
+                      <div className="mt-3 flex justify-center">
+                        <img alt="QR Code PIX" src={`data:image/png;base64,${pixData.qrCodeBase64}`}
+                          className="h-auto w-full max-w-[260px] rounded-xl border border-slate-100" />
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* copia e cola */}
+                  <div className={mCardClass}>
+                    <div className="px-1 text-[16px] font-bold text-slate-900">PIX Copia e Cola</div>
+                    <div className="px-1 text-[13px] text-slate-500">Copie o código e cole no app do banco, na opção “Pix Copia e Cola”.</div>
+                    <div className="mt-3 max-h-24 overflow-y-auto break-all rounded-xl bg-slate-50 px-3 py-2 font-mono text-[12px] leading-5 text-slate-600">
+                      {pixData.qrCode || "—"}
+                    </div>
+                    <button type="button" disabled={!pixData?.qrCode}
+                      onClick={async () => {
+                        if (!pixData?.qrCode) return;
+                        await navigator.clipboard.writeText(pixData.qrCode);
+                        setMPixCopied(true);
+                        window.setTimeout(() => setMPixCopied(false), 2500);
+                      }}
+                      className={[
+                        "mt-3 flex h-[52px] w-full items-center justify-center rounded-xl text-[17px] font-bold text-white transition disabled:opacity-50",
+                        mPixCopied ? "bg-green-600" : "bg-cyan-600 shadow-[0_8px_20px_rgba(8,145,178,0.30)]",
+                      ].join(" ")}>
+                      {mPixCopied ? "✓ Código copiado" : "Copiar código PIX"}
+                    </button>
+                  </div>
+
+                  {/* ações */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button"
+                      onClick={async () => {
+                        if (!pixData?.paymentId || !pixData?.gateway) return;
+                        try {
+                          await checkPaymentOnce(pixData.paymentId, pixData.gateway);
+                        } catch (e: any) {
+                          setPoll({
+                            state: "failed",
+                            provider: pixData.gateway,
+                            lastCheckAt: new Date().toISOString(),
+                            message: String(e?.message ?? e),
+                          });
+                        }
+                      }}
+                      className="h-12 rounded-xl border border-slate-200 bg-white text-[15px] font-semibold text-slate-700 active:bg-slate-50">
+                      Já paguei, verificar
+                    </button>
+                    <button type="button" onClick={onReload}
+                      className="h-12 rounded-xl border border-slate-200 bg-white text-[15px] font-semibold text-slate-700 active:bg-slate-50">
+                      Atualizar financeiro
+                    </button>
+                  </div>
+
+                  <div className="px-1 text-[12px] leading-5 text-slate-400">
+                    Última checagem: {poll.lastCheckAt ? `${fmtBR(poll.lastCheckAt)} • ${sinceLabel(poll.lastCheckAt)}` : "—"}
+                    {poll.providerStatus ? ` • Status: ${poll.providerStatus}` : ""}
+                    {poll.providerDetail ? ` (${poll.providerDetail})` : ""}
+                    <br />ID do pagamento: <span className="font-mono">{pixData.paymentId}</span>
+                    <span className="hidden">{String(lastCheckUiNow)}</span>
+                  </div>
+                </>
+              ) : null}
+            </div>
+
+            <div className="border-t border-slate-200 bg-white px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3">
+              <button type="button" onClick={closePixModal}
+                className="h-12 w-full rounded-xl border border-slate-200 text-[16px] font-semibold text-slate-700">
+                {poll.state === "approved" ? "Concluir" : "Fechar"}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {pixOpen ? (
+          <div className="fixed inset-0 z-[60] hidden bg-black/40 md:block" role="dialog" aria-modal="true">
             <div className="h-full w-full overflow-y-auto p-4">
               <div className="mx-auto flex min-h-[calc(100vh-2rem)] items-center justify-center">
                 <div className="w-full max-w-xl max-h-[90vh] overflow-hidden rounded-2xl bg-white shadow-xl flex flex-col">
