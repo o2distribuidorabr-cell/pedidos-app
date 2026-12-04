@@ -7,6 +7,10 @@ import { Card, PageHeader, Select, StatCard, Input, Badge } from "@/app/componen
 import PortalShell from "@/app/components/PortalShell";
 import { MPill, MSheet, MChip, MSectionLabel, MActionButton, MIconFilter, MIconRefresh, mCardClass, shortCode, type MTone } from "@/app/components/mobileUi";
 import { installmentDue, loadInstallments, round2, type Installment } from "@/lib/installments";
+import {
+  DeskHeader, DeskRefreshButton, DeskNotice, DeskKpis, DeskCard, DeskField, DeskTable, DeskEmpty, DeskPill,
+  DeskRowMenu, DeskPager, dIcons, deskPaginate, deskSelectCls, deskBtnPrimary, deskLink, deskTdCls, deskTrCls,
+} from "@/app/components/desk";
 
 type OrderRow = {
   id: string;
@@ -165,6 +169,14 @@ function statusTone(s: string) {
   if (s === "submitted") return "blue";
   if (s === "rejected") return "red";
   return "neutral";
+}
+
+function dStatusLabel(s: string) {
+  if (s === "approved") return "Aprovado";
+  if (s === "submitted") return "Enviado";
+  if (s === "rejected") return "Recusado";
+  if (s === "draft") return "Rascunho";
+  return s || "-";
 }
 
 function todayYMD() {
@@ -397,6 +409,7 @@ export default function FinanceiroFranqueadoPage() {
   const [dueFilter, setDueFilter] = useState<string>("all");
   const [mFinFilterOpen, setMFinFilterOpen] = useState(false);
   const [mPixCopied, setMPixCopied] = useState(false);
+  const [dPage, setDPage] = useState(1); // computador: página da tabela
   const mFinFiltersOn = paidFilter !== "all" || statusFilter !== "all" || deliveryFilter !== "all" || dueFilter !== "all" || !!dateFrom || !!dateTo;
 
   const [userEmail, setUserEmail] = useState<string>("");
@@ -1636,446 +1649,203 @@ export default function FinanceiroFranqueadoPage() {
       </div>
 
       {/* ===== Computador (layout original) ===== */}
+      {/* ===== Computador (layout novo) ===== */}
       <div className="hidden space-y-6 md:block">
-        <PageHeader
+        <DeskHeader
           title="Financeiro"
-          subtitle={`Painel financeiro da unidade • Provedor PIX ativo: ${providerLabel(pixProvider)}`}
-          right={
-            <div className="flex flex-wrap gap-2">
-              <SecondaryActionButton onClick={onReload}>Recarregar</SecondaryActionButton>
-            </div>
-          }
+          subtitle={`Seus pagamentos, vencimentos e saldo de crédito · PIX via ${providerLabel(pixProvider)}`}
+          actions={<DeskRefreshButton onClick={onReload} />}
         />
 
-        {msg ? (
-          <Card>
-            <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              {msg}
-            </div>
-          </Card>
-        ) : null}
+        {msg ? <DeskNotice>{msg}</DeskNotice> : null}
 
-        <div className="rounded-[30px] border border-slate-200 bg-[linear-gradient(180deg,#fbfdff_0%,#f6fafc_100%)] p-5 shadow-sm md:p-6">
-          <SectionTitle
-            title="Visão geral"
-            subtitle="Resumo da posição financeira da loja"
-            right={<Badge tone="blue">{providerLabel(pixProvider)}</Badge>}
-          />
-
-          <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="A pagar" value={money(resumo.totalApagar)} subtitle="Com encargos quando aplicável" />
-            <StatCard label="Em aberto" value={money(resumo.totalAberto)} subtitle="Ainda não pagos" />
-            <StatCard label="Vencidos" value={money(resumo.totalVencido)} subtitle="Exibidos no filtro atual" />
-            <StatCard label="Saldo de crédito" value={money(creditBalance)} subtitle="Crédito disponível da loja" />
-          </div>
-        </div>
+        <DeskKpis items={[
+          { label: "A pagar", value: money(resumo.totalApagar), sub: "Com encargos quando houver", icon: dIcons.money, tone: "cyan" },
+          { label: "Em aberto", value: money(resumo.totalAberto), sub: "Ainda não pagos", icon: dIcons.clock, tone: "amber" },
+          { label: "Vencidos", value: money(resumo.totalVencido), sub: `${vencidosLista.length} título(s)`, icon: dIcons.alert, tone: "red" },
+          { label: "Saldo de crédito", value: money(creditBalance), sub: "Disponível para pedidos", icon: dIcons.tag, tone: "green" },
+        ]} />
 
         {(vencidosLista.length > 0 || proximosVencimentos.length > 0) ? (
-          <div className="grid gap-6 xl:grid-cols-2">
-            <div className="rounded-[30px] border border-red-200 bg-[linear-gradient(180deg,#fff8f8_0%,#fff1f1_100%)] p-5 shadow-sm md:p-6">
-              <SectionTitle
-                title="Títulos vencidos"
-                subtitle="Pedidos que exigem atenção imediata"
-                right={<Badge tone="red">{vencidosLista.length}</Badge>}
-              />
-
+          <div className="grid grid-cols-2 gap-6">
+            <DeskCard
+              title="Títulos vencidos"
+              subtitle="Precisam de atenção"
+              right={<DeskPill tone="red">{vencidosLista.length}</DeskPill>}
+            >
               {vencidosLista.length === 0 ? (
-                <div className="mt-5 text-sm text-slate-600">Nenhum vencido no filtro atual.</div>
+                <DeskEmpty>Nenhum título vencido.</DeskEmpty>
               ) : (
-                <div className="mt-5 space-y-3">
+                <div className="divide-y divide-slate-100">
                   {vencidosLista.map((r) => (
-                    <div key={r.key} className="rounded-[22px] border border-red-200 bg-white p-4">
-                      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                        <div className="min-w-0">
-                          <div className="font-mono text-xs text-slate-500">{r.id}</div>
-                          {r.installment_label ? (
-                            <div className="mt-1 text-xs font-semibold text-cyan-700">{r.installment_label}</div>
-                          ) : null}
-                          <div className="mt-1 flex flex-wrap items-center gap-2">
-                            <Badge tone="red">Vencido</Badge>
-                            <span className="text-sm text-slate-700">
-                              Venceu em <b>{fmtDateOnly(r.due_date)}</b>
-                            </span>
-                            <span className="text-sm text-slate-500">
-                              • {r.late_days} dia(s) de atraso
-                            </span>
-                          </div>
+                    <div key={r.key} className="flex items-center justify-between gap-3 py-3">
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900">
+                          Pedido {shortCode(r.id)}{r.installment_label ? <span className="ml-2 text-[13px] font-semibold text-cyan-700">{r.installment_label}</span> : null}
                         </div>
-
-                        <div className="text-right">
-                          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            A pagar
-                          </div>
-                          <div className="text-lg font-semibold text-slate-900">
-                            {money(r.a_pagar_com_encargos)}
-                          </div>
-                        </div>
+                        <div className="text-[13px] text-red-600">Venceu em {fmtDateOnly(r.due_date)} · {r.late_days} dia(s) de atraso</div>
+                        {(r.late_fee > 0 || r.late_interest > 0) ? (
+                          <div className="text-[13px] text-slate-500">Multa {money(r.late_fee)} · Juros {money(r.late_interest)}</div>
+                        ) : null}
                       </div>
-
-                      {(r.late_fee > 0 || r.late_interest > 0) ? (
-                        <div className="mt-3 text-xs text-slate-500">
-                          Multa: {money(r.late_fee)} • Juros: {money(r.late_interest)}
-                        </div>
-                      ) : null}
+                      <div className="whitespace-nowrap text-right font-bold text-slate-900">{money(r.a_pagar_com_encargos)}</div>
                     </div>
                   ))}
                 </div>
               )}
-            </div>
+            </DeskCard>
 
-            <div className="rounded-[30px] border border-amber-200 bg-[linear-gradient(180deg,#fffdf7_0%,#fff8eb_100%)] p-5 shadow-sm md:p-6">
-              <SectionTitle
-                title="Próximos do vencimento"
-                subtitle="Pedidos que vencem nos próximos 7 dias"
-                right={<Badge tone="yellow">{proximosVencimentos.length}</Badge>}
-              />
-
+            <DeskCard
+              title="Vencem nos próximos 7 dias"
+              subtitle="Programe o pagamento"
+              right={<DeskPill tone="amber">{proximosVencimentos.length}</DeskPill>}
+            >
               {proximosVencimentos.length === 0 ? (
-                <div className="mt-5 text-sm text-slate-600">Nenhum título próximo do vencimento.</div>
+                <DeskEmpty>Nenhum título perto do vencimento.</DeskEmpty>
               ) : (
-                <div className="mt-5 space-y-3">
+                <div className="divide-y divide-slate-100">
                   {proximosVencimentos.map((r) => (
-                    <div key={r.key} className="rounded-[22px] border border-amber-200 bg-white p-4">
-                      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                        <div className="min-w-0">
-                          <div className="font-mono text-xs text-slate-500">{r.id}</div>
-                          {r.installment_label ? (
-                            <div className="mt-1 text-xs font-semibold text-cyan-700">{r.installment_label}</div>
-                          ) : null}
-                          <div className="mt-1 flex flex-wrap items-center gap-2">
-                            <Badge tone="yellow">A vencer</Badge>
-                            <span className="text-sm text-slate-700">
-                              Vence em <b>{fmtDateOnly(r.due_date)}</b>
-                            </span>
-                            <span className="text-sm text-slate-500">
-                              • faltam {r.days_to_due} dia(s)
-                            </span>
-                          </div>
+                    <div key={r.key} className="flex items-center justify-between gap-3 py-3">
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900">
+                          Pedido {shortCode(r.id)}{r.installment_label ? <span className="ml-2 text-[13px] font-semibold text-cyan-700">{r.installment_label}</span> : null}
                         </div>
-
-                        <div className="text-right">
-                          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            A pagar
-                          </div>
-                          <div className="text-lg font-semibold text-slate-900">
-                            {money(r.a_pagar)}
-                          </div>
-                        </div>
+                        <div className="text-[13px] text-amber-700">Vence em {fmtDateOnly(r.due_date)} · faltam {r.days_to_due} dia(s)</div>
                       </div>
+                      <div className="whitespace-nowrap text-right font-bold text-slate-900">{money(r.a_pagar)}</div>
                     </div>
                   ))}
                 </div>
               )}
-            </div>
+            </DeskCard>
           </div>
         ) : null}
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-          <SummaryBox title="Mercadoria" value={money(resumo.totalMercadoria)} />
-          <SummaryBox title="Frete" value={money(resumo.totalFrete)} />
-          <SummaryBox title="Total" value={money(resumo.totalTotal)} />
-          <SummaryBox title="Crédito abatido" value={`- ${money(resumo.totalCredito)}`} />
-          <SummaryBox title="A vencer" value={money(resumo.totalAVencer)} />
-        </div>
-
-        <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-          <SectionTitle
-            title="Filtros"
-            subtitle="Refine a visualização sem alterar a lógica financeira"
-            right={
-              <div className="flex flex-wrap gap-2">
-                <PrimaryActionButton onClick={onReload}>Aplicar filtros</PrimaryActionButton>
-                <SecondaryActionButton
-                  onClick={() => {
-                    setPaidFilter("all");
-                    setStatusFilter("all");
-                    setDeliveryFilter("all");
-                    setDueFilter("all");
-                    setDateFrom("");
-                    setDateTo("");
-                  }}
-                >
-                  Limpar filtros
-                </SecondaryActionButton>
-              </div>
-            }
-          />
-
-          <div className="mt-6 mb-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-            Provedor PIX ativo nesta loja: <b>{providerLabel(pixProvider)}</b>
+        <DeskCard pad="p-5">
+          <div className="grid grid-cols-6 gap-3">
+            <DeskField label="Situação">
+              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={deskSelectCls}>
+                <option value="all">Todas</option>
+                <option value="draft">Rascunho</option>
+                <option value="submitted">Enviado</option>
+                <option value="approved">Aprovado</option>
+                <option value="rejected">Recusado</option>
+              </select>
+            </DeskField>
+            <DeskField label="Pagamento">
+              <select value={paidFilter} onChange={(e) => setPaidFilter(e.target.value)} className={deskSelectCls}>
+                <option value="all">Todos</option>
+                <option value="paid">Somente pagos</option>
+                <option value="unpaid">Somente não pagos</option>
+              </select>
+            </DeskField>
+            <DeskField label="Entrega">
+              <select value={deliveryFilter} onChange={(e) => setDeliveryFilter(e.target.value)} className={deskSelectCls}>
+                <option value="all">Todas</option>
+                <option value="RETIRADA">Retirada</option>
+                <option value="FRETE">Frete</option>
+              </select>
+            </DeskField>
+            <DeskField label="Vencimento">
+              <select value={dueFilter} onChange={(e) => setDueFilter(e.target.value)} className={deskSelectCls}>
+                <option value="all">Todos</option>
+                <option value="A_VENCER">A vencer</option>
+                <option value="VENCIDO">Vencidos</option>
+                <option value="PAGO">Pagos</option>
+                <option value="SEM_VENCIMENTO">Sem vencimento</option>
+              </select>
+            </DeskField>
+            <DeskField label="De">
+              <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className={deskSelectCls} />
+            </DeskField>
+            <DeskField label="Até">
+              <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className={deskSelectCls} />
+            </DeskField>
           </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-6">
-            <Select
-              label="Status"
-              value={statusFilter}
-              onChange={setStatusFilter}
-              options={[
-                { value: "all", label: "Todos" },
-                { value: "draft", label: "draft" },
-                { value: "submitted", label: "submitted" },
-                { value: "approved", label: "approved" },
-                { value: "rejected", label: "rejected" },
-              ]}
-            />
-
-            <Select
-              label="Pagamento"
-              value={paidFilter}
-              onChange={setPaidFilter}
-              options={[
-                { value: "all", label: "Todos" },
-                { value: "paid", label: "Somente pagos" },
-                { value: "unpaid", label: "Somente não pagos" },
-              ]}
-            />
-
-            <Select
-              label="Entrega"
-              value={deliveryFilter}
-              onChange={setDeliveryFilter}
-              options={[
-                { value: "all", label: "Todas" },
-                { value: "RETIRADA", label: "Retirada" },
-                { value: "FRETE", label: "Frete" },
-              ]}
-            />
-
-            <Select
-              label="Vencimento"
-              value={dueFilter}
-              onChange={setDueFilter}
-              options={[
-                { value: "all", label: "Todos" },
-                { value: "A_VENCER", label: "A vencer" },
-                { value: "VENCIDO", label: "Vencidos" },
-                { value: "PAGO", label: "Pagos" },
-                { value: "SEM_VENCIMENTO", label: "Sem vencimento" },
-              ]}
-            />
-
-            <Input label="De" type="date" value={dateFrom} onChange={setDateFrom} />
-            <Input label="Até" type="date" value={dateTo} onChange={setDateTo} />
+          <div className="mt-4 flex items-center justify-end gap-4">
+            <button type="button" className={deskLink}
+              onClick={() => { setPaidFilter("all"); setStatusFilter("all"); setDeliveryFilter("all"); setDueFilter("all"); setDateFrom(""); setDateTo(""); }}>
+              Limpar filtros
+            </button>
+            <button type="button" onClick={onReload} className={deskBtnPrimary}>Aplicar filtros</button>
           </div>
-        </div>
+        </DeskCard>
 
-        <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-          <SectionTitle
-            title="Pedidos financeiros"
-            subtitle="Tabela compacta no desktop e cards no celular"
-            right={<SecondaryActionButton onClick={onReload}>Atualizar</SecondaryActionButton>}
-          />
+        <DeskCard
+          title="Pedidos e cobranças"
+          subtitle="Clique num pedido para ver os detalhes"
+          pad="p-6"
+        >
+          <div className="mb-4 grid grid-cols-5 gap-3 rounded-xl bg-slate-50 px-4 py-3 text-[14px]">
+            <div><div className="text-slate-500">Mercadoria</div><div className="font-bold text-slate-900">{money(resumo.totalMercadoria)}</div></div>
+            <div><div className="text-slate-500">Frete</div><div className="font-bold text-slate-900">{money(resumo.totalFrete)}</div></div>
+            <div><div className="text-slate-500">Total</div><div className="font-bold text-slate-900">{money(resumo.totalTotal)}</div></div>
+            <div><div className="text-slate-500">Crédito abatido</div><div className="font-bold text-slate-900">- {money(resumo.totalCredito)}</div></div>
+            <div><div className="text-slate-500">A vencer</div><div className="font-bold text-slate-900">{money(resumo.totalAVencer)}</div></div>
+          </div>
 
           {rows.length === 0 ? (
-            <div className="mt-6 text-sm text-slate-500">Nenhum dado encontrado.</div>
-          ) : (
-            <>
-              <div className="mt-6 hidden lg:block">
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[980px] border-separate border-spacing-0">
-                    <thead>
-                      <tr className="text-left text-xs text-slate-600">
-                        <th className="border-b border-slate-200 bg-slate-50 px-4 py-3">Pedido</th>
-                        <th className="border-b border-slate-200 bg-slate-50 px-4 py-3">Situação</th>
-                        <th className="border-b border-slate-200 bg-slate-50 px-4 py-3">Vencimento</th>
-                        <th className="border-b border-slate-200 bg-slate-50 px-4 py-3">Valores</th>
-                        <th className="border-b border-slate-200 bg-slate-50 px-4 py-3">Pagamento</th>
-                        <th className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-right">Ações</th>
+            <DeskEmpty>Nenhum dado encontrado.</DeskEmpty>
+          ) : (() => {
+            const paged = deskPaginate(rows, dPage, 20);
+            return (
+              <>
+                <DeskTable minWidth={0} headers={["Pedido", "Situação", "Vencimento", "Valores", "Pagamento", <span key="a" className="block text-right">Ação</span>]}>
+                  {paged.rows.map((r) => {
+                    const hasCharges = r.late_days > 0 && (r.late_fee > 0 || r.late_interest > 0) && !r.is_paid && r.due_status === "VENCIDO";
+                    const canPayPix = !r.is_paid && (hasCharges ? r.a_pagar_com_encargos : r.a_pagar) > 0;
+                    const lt = logisticTone(r.logistic_status);
+                    return (
+                      <tr key={r.key} className={deskTrCls + " cursor-pointer"} onClick={() => router.push(`/pedidos/${r.id}`)} title="Abrir pedido">
+                        <td className={deskTdCls}>
+                          <div className="font-bold text-slate-900">Pedido {shortCode(r.id)}</div>
+                          {r.installment_label ? <div className="text-[13px] font-semibold text-cyan-700">{r.installment_label}</div> : null}
+                          <div className="text-[13px] text-slate-500">{fmtBR(r.created_at)} · {deliveryLabel(r.delivery_mode)}</div>
+                        </td>
+                        <td className={deskTdCls}>
+                          <div className="flex flex-wrap gap-1.5">
+                            <DeskPill tone={r.status === "approved" ? "green" : r.status === "rejected" ? "red" : r.status === "submitted" ? "blue" : "slate"}>{dStatusLabel(r.status)}</DeskPill>
+                            {r.logistic_status ? <DeskPill tone={lt === "green" ? "green" : lt === "blue" ? "violet" : lt === "yellow" ? "amber" : "slate"}>{logisticLabel(r.logistic_status)}</DeskPill> : null}
+                          </div>
+                        </td>
+                        <td className={deskTdCls}>
+                          <div className="whitespace-nowrap font-semibold text-slate-900">{r.due_date ? fmtDateOnly(r.due_date) : "-"}</div>
+                          {r.due_status === "VENCIDO" ? <div className="text-[13px] text-red-600">{r.late_days} dia(s) de atraso</div>
+                            : r.due_status === "A_VENCER" ? <div className="text-[13px] text-amber-700">A vencer</div> : null}
+                        </td>
+                        <td className={deskTdCls}>
+                          <div className="whitespace-nowrap font-bold text-slate-900">{money(hasCharges ? r.a_pagar_com_encargos : r.a_pagar)} <span className="text-[13px] font-normal text-slate-500">a pagar</span></div>
+                          <div className="whitespace-nowrap text-[13px] text-slate-500">
+                            Mercadoria {money(r.mercadoria)}{r.delivery_mode === "FRETE" ? ` · Frete ${money(r.frete)}` : ""}{r.credit_applied > 0 ? ` · Crédito -${money(r.credit_applied)}` : ""}
+                          </div>
+                          {hasCharges ? <div className="text-[13px] text-red-600">Multa {money(r.late_fee)} · Juros {money(r.late_interest)}</div> : null}
+                        </td>
+                        <td className={deskTdCls}>
+                          <DeskPill tone={r.is_paid ? "green" : r.due_status === "VENCIDO" ? "red" : "amber"}>{r.is_paid ? "Pago" : "Não pago"}</DeskPill>
+                          <div className="mt-1 whitespace-nowrap text-[13px] text-slate-500">{r.payment_method ?? "-"}{r.is_paid && r.paid_at ? ` · ${fmtBR(r.paid_at)}` : ""}</div>
+                        </td>
+                        <td className={deskTdCls + " text-right"} onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-1">
+                            {canPayPix ? (
+                              <button type="button" onClick={() => openPixForOrder(r)} className={deskBtnPrimary + " whitespace-nowrap !min-h-[38px] !px-3 !text-[14px]"}>
+                                Pagar com PIX
+                              </button>
+                            ) : null}
+                            <DeskRowMenu items={[
+                              { label: "Ver pedido", onClick: () => router.push(`/pedidos/${r.id}`) },
+                              { label: "Pagar com PIX", onClick: () => openPixForOrder(r), disabled: !canPayPix },
+                            ]} />
+                          </div>
+                        </td>
                       </tr>
-                    </thead>
-
-                    <tbody>
-                      {rows.map((r) => {
-                        const hasCharges =
-                          r.late_days > 0 &&
-                          (r.late_fee > 0 || r.late_interest > 0) &&
-                          !r.is_paid &&
-                          r.due_status === "VENCIDO";
-
-                        const canPayPix =
-                          !r.is_paid && (hasCharges ? r.a_pagar_com_encargos : r.a_pagar) > 0;
-
-                        return (
-                          <tr
-                            key={r.key}
-                            className="cursor-pointer hover:bg-slate-50"
-                            onClick={() => router.push(`/pedidos/${r.id}`)}
-                          >
-                            <td className="border-b border-slate-100 px-4 py-4 align-top">
-                              <div className="font-mono text-xs text-slate-500">{r.id}</div>
-                          {r.installment_label ? (
-                            <div className="mt-1 text-xs font-semibold text-cyan-700">{r.installment_label}</div>
-                          ) : null}
-                              <div className="mt-2 text-sm font-semibold text-slate-900">
-                                {fmtBR(r.created_at)}
-                              </div>
-                            </td>
-
-                            <td className="border-b border-slate-100 px-4 py-4 align-top">
-  <div className="flex flex-wrap gap-2">
-    <Badge tone={statusTone(r.status) as any}>{r.status}</Badge>
-    <Badge tone={logisticTone(r.logistic_status)}>{logisticLabel(r.logistic_status)}</Badge>
-    {dueBadge(r.due_status)}
-  </div>
-  <div className="mt-2 text-sm text-slate-700">
-    {deliveryLabel(r.delivery_mode)}
-  </div>
-</td>
-
-                            <td className="border-b border-slate-100 px-4 py-4 align-top">
-                              <div className="text-sm font-semibold text-slate-900">
-                                {r.due_date ? fmtDateOnly(r.due_date) : "-"}
-                              </div>
-                              {r.due_status === "VENCIDO" ? (
-                                <div className="mt-1 text-xs text-red-600">
-                                  {r.late_days} dia(s) de atraso
-                                </div>
-                              ) : null}
-                            </td>
-
-                            <td className="border-b border-slate-100 px-4 py-4 align-top">
-                              <div className="space-y-1 text-sm">
-                                <div className="flex justify-between gap-3">
-                                  <span className="text-slate-500">Mercadoria</span>
-                                  <span className="font-semibold text-slate-900">{money(r.mercadoria)}</span>
-                                </div>
-                                <div className="flex justify-between gap-3">
-                                  <span className="text-slate-500">Frete</span>
-                                  <span className="font-semibold text-slate-900">
-                                    {r.delivery_mode === "FRETE" ? money(r.frete) : "-"}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between gap-3">
-                                  <span className="text-slate-500">Crédito</span>
-                                  <span className="font-semibold text-slate-900">- {money(r.credit_applied)}</span>
-                                </div>
-                                <div className="mt-2 border-t border-slate-200 pt-2 flex justify-between gap-3">
-                                  <span className="text-slate-700 font-semibold">A pagar</span>
-                                  <span className="font-semibold text-slate-900">
-                                    {money(hasCharges ? r.a_pagar_com_encargos : r.a_pagar)}
-                                  </span>
-                                </div>
-                                {hasCharges ? (
-                                  <div className="text-[11px] text-slate-500">
-                                    multa {money(r.late_fee)} • juros {money(r.late_interest)}
-                                  </div>
-                                ) : null}
-                              </div>
-                            </td>
-
-                            <td className="border-b border-slate-100 px-4 py-4 align-top">
-                              <div className="text-sm font-semibold text-slate-900">
-                                {r.is_paid ? "Pago" : "Não pago"}
-                              </div>
-                              <div className="mt-1 text-sm text-slate-600">
-                                {r.payment_method ?? "-"}
-                              </div>
-                              <div className="mt-1 text-xs text-slate-500">
-                                {fmtBR(r.paid_at)}
-                              </div>
-                            </td>
-
-                            <td className="border-b border-slate-100 px-4 py-4 align-top text-right">
-                              <div
-                                className="flex flex-wrap justify-end gap-2"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <SecondaryActionButton
-                                  onClick={() => openPixForOrder(r)}
-                                  disabled={!canPayPix}
-                                >
-                                  Pagar com PIX
-                                </SecondaryActionButton>
-                                <SecondaryActionButton
-                                  onClick={() => router.push(`/pedidos/${r.id}`)}
-                                >
-                                  Abrir
-                                </SecondaryActionButton>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              <div className="mt-6 grid gap-4 lg:hidden">
-                {rows.map((r) => {
-                  const hasCharges =
-                    r.late_days > 0 &&
-                    (r.late_fee > 0 || r.late_interest > 0) &&
-                    !r.is_paid &&
-                    r.due_status === "VENCIDO";
-
-                  const canPayPix =
-                    !r.is_paid && (hasCharges ? r.a_pagar_com_encargos : r.a_pagar) > 0;
-
-                  return (
-                    <div
-                      key={r.key}
-                      className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="font-mono text-xs text-slate-500">{r.id}</div>
-                          {r.installment_label ? (
-                            <div className="mt-1 text-xs font-semibold text-cyan-700">{r.installment_label}</div>
-                          ) : null}
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            <Badge tone={statusTone(r.status) as any}>{r.status}</Badge>
-                            {dueBadge(r.due_status)}
-                          </div>
-                        </div>
-
-                        <SecondaryActionButton onClick={() => router.push(`/pedidos/${r.id}`)}>
-                          Abrir
-                        </SecondaryActionButton>
-                      </div>
-
-                      <div className="mt-4 grid gap-3">
-                        <InfoPair label="Operação" value={logisticLabel(r.logistic_status)} />
-                        <InfoPair label="Entrega" value={deliveryLabel(r.delivery_mode)} />
-                        <InfoPair label="Vencimento" value={r.due_date ? fmtDateOnly(r.due_date) : "-"} />
-                        <InfoPair label="Forma pgto" value={r.payment_method ?? "-"} />
-                        <InfoPair label="Mercadoria" value={money(r.mercadoria)} />
-                        <InfoPair label="Frete" value={r.delivery_mode === "FRETE" ? money(r.frete) : "-"} />
-                        <InfoPair label="Total" value={money(r.total)} />
-                        <InfoPair label="Crédito" value={`- ${money(r.credit_applied)}`} />
-                        <InfoPair
-                          label="A pagar"
-                          value={money(hasCharges ? r.a_pagar_com_encargos : r.a_pagar)}
-                        />
-                        {hasCharges ? (
-                          <div className="text-xs text-slate-500">
-                            Multa {money(r.late_fee)} • Juros {money(r.late_interest)} • {r.late_days} dia(s)
-                          </div>
-                        ) : null}
-                        <InfoPair label="Pago?" value={r.is_paid ? "Sim" : "Não"} />
-                        <InfoPair label="Data pgto" value={fmtBR(r.paid_at)} />
-                      </div>
-
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        <SecondaryActionButton
-                          onClick={() => openPixForOrder(r)}
-                          disabled={!canPayPix}
-                        >
-                          Pagar com PIX
-                        </SecondaryActionButton>
-                        <SecondaryActionButton
-                          onClick={() => router.push(`/pedidos/${r.id}`)}
-                        >
-                          Ver pedido
-                        </SecondaryActionButton>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </div>
+                    );
+                  })}
+                </DeskTable>
+                <DeskPager page={paged.page} pages={paged.pages} total={rows.length} shown={paged.rows.length} label="lançamentos" onPage={setDPage} />
+              </>
+            );
+          })()}
+        </DeskCard>
       </div>
 
         {pixOpen ? (
@@ -2233,9 +2003,9 @@ export default function FinanceiroFranqueadoPage() {
             <div className="h-full w-full overflow-y-auto p-4">
               <div className="mx-auto flex min-h-[calc(100vh-2rem)] items-center justify-center">
                 <div className="w-full max-w-xl max-h-[90vh] overflow-hidden rounded-2xl bg-white shadow-xl flex flex-col">
-                  <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-white px-4 py-3">
+                  <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
                     <div className="min-w-0">
-                      <div className="text-base font-semibold">Pagamento PIX</div>
+                      <div className="text-[20px] font-bold text-slate-900">Pagamento PIX</div>
                       <div className="text-xs text-slate-500 truncate">
                         Pedido: <span className="font-mono">{pixOrderId}</span>
                       </div>
@@ -2248,7 +2018,7 @@ export default function FinanceiroFranqueadoPage() {
                     </SecondaryActionButton>
                   </div>
 
-                  <div className="flex-1 overflow-y-auto p-4">
+                  <div className="flex-1 overflow-y-auto p-6">
                     {pixLoading ? <div className="text-sm">Gerando QR Code…</div> : null}
 
                     {!pixLoading && pixErr ? (
@@ -2356,8 +2126,8 @@ export default function FinanceiroFranqueadoPage() {
                     ) : null}
                   </div>
 
-                  <div className="sticky bottom-0 z-10 border-t bg-white px-4 py-3">
-                    <div className="flex flex-wrap gap-2">
+                  <div className="sticky bottom-0 z-10 border-t border-slate-200 bg-white px-6 py-4">
+                    <div className="flex flex-wrap justify-end gap-2">
                       <PrimaryActionButton
                         onClick={async () => {
                           if (!pixData?.qrCode) return;
