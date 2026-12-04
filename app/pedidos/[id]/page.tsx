@@ -6,6 +6,10 @@ import { supabase } from "@/lib/supabaseClient";
 
 import PortalShell from "@/app/components/PortalShell";
 import { PageHeader, Card, Badge } from "@/app/components/ui";
+import {
+  DeskHeader, DeskRefreshButton, DeskNotice, DeskKpis, DeskCard, DeskField, DeskTable, DeskEmpty, DeskPill, DeskModal,
+  DIcon, dIcons, deskSelectCls, deskBtnPrimary, deskBtnOutline, deskTdCls, deskTrCls,
+} from "@/app/components/desk";
 import { MPill, MSheet, MChip, MSectionLabel, MActionButton, MIconRefresh, MIconTruck, MIconChevronRight, mCardClass, shortCode } from "@/app/components/mobileUi";
 
 function mDetDT(v: string | null | undefined) {
@@ -916,703 +920,242 @@ export default function PedidoDetalhePage() {
       </div>
 
       {/* ===== Computador (layout original) ===== */}
-      <div className="hidden space-y-4 md:block md:space-y-6">
-        <PageHeader
-          title="Detalhe do pedido"
-          subtitle={orderId ? `ID: ${orderId}` : "—"}
-          right={
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
-              <SecondaryActionButton
-                onClick={() => router.push(backTo)}
-                disabled={working}
-                fullWidth
-              >
-                Voltar
-              </SecondaryActionButton>
+      {/* ===== Computador (layout novo) ===== */}
+      <div className="hidden space-y-6 md:block">
+        {(() => {
+          const tn = (t: string) => (t === "green" ? "green" : t === "red" ? "red" : t === "yellow" ? "amber" : t === "blue" ? "violet" : "slate") as "green" | "red" | "amber" | "violet" | "slate";
+          const stLabel = (s: string) => { const x = (s || "").toLowerCase(); return x === "approved" ? "Aprovado" : x === "rejected" ? "Recusado" : x === "submitted" ? "Enviado" : x === "draft" ? "Rascunho" : x === "awaiting_payment" ? "Aguardando pagamento" : s || "-"; };
+          return (
+            <>
+              <DeskHeader
+                back={{ label: "Voltar", onClick: () => router.push(backTo) }}
+                title={`Pedido ${orderId ? shortCode(orderId) : ""}`}
+                subtitle={order ? `Feito em ${fmtDT(order.created_at)} · ${deliveryLabel(order.delivery_mode)}` : undefined}
+                actions={<>
+                  <DeskRefreshButton onClick={refresh} loading={working} disabled={working || loading} />
+                  {order ? (
+                    <button type="button" onClick={() => router.push(`/pedidos/${order.id}/entrega`)} disabled={!canTrackDelivery} className={deskBtnPrimary}
+                      title={!canTrackDelivery ? "Liberado quando o pedido entrar em separação" : undefined}>
+                      <DIcon>{dIcons.truck}</DIcon>
+                      Acompanhar entrega
+                    </button>
+                  ) : null}
+                </>}
+              />
 
-              <SecondaryActionButton
-                onClick={refresh}
-                disabled={working || loading}
-                fullWidth
-              >
-                {working ? "Atualizando..." : "Atualizar"}
-              </SecondaryActionButton>
-            </div>
-          }
-        />
+              {msg ? <DeskNotice>{msg}</DeskNotice> : null}
 
-        {msg ? (
-          <Card title="Aviso">
-            <div className="whitespace-pre-wrap text-sm text-red-600">{msg}</div>
-          </Card>
-        ) : null}
-
-        {/* Card de contestação de entrega */}
-        {!loading && order && order.logistic_status === "ENTREGUE" ? (
-          <div
-            className={[
-              "rounded-[24px] border p-4 shadow-sm md:rounded-[30px] md:p-6",
-              effectiveConfirmationStatus === "CONTESTADA"
-                ? "border-orange-200 bg-orange-50"
-                : effectiveConfirmationStatus === "CONFIRMADA_AUTOMATICAMENTE"
-                ? "border-green-200 bg-green-50"
-                : "border-amber-200 bg-amber-50",
-            ].join(" ")}
-          >
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0">
-                {effectiveConfirmationStatus === "CONTESTADA" ? (
-                  <>
-                    <div className="text-sm font-semibold text-orange-800">
-                      Entrega contestada
-                    </div>
-                    <div className="mt-1 text-sm text-orange-700">
-                      Contestação registrada em {fmtDT(order.delivery_disputed_at)}.
-                      Motivo: <span className="font-semibold">{order.delivery_dispute_reason}</span>.
-                      {order.delivery_dispute_notes ? (
-                        <> Observação: {order.delivery_dispute_notes}</>
-                      ) : null}
-                    </div>
-                    <div className="mt-2 text-xs text-orange-600">
-                      Nossa equipe analisará a contestação e entrará em contato em breve.
-                    </div>
-                  </>
-                ) : effectiveConfirmationStatus === "CONFIRMADA_AUTOMATICAMENTE" ? (
-                  <>
-                    <div className="text-sm font-semibold text-green-800">
-                      Entrega confirmada automaticamente
-                    </div>
-                    <div className="mt-1 text-sm text-green-700">
-                      O prazo de contestação expirou e a entrega foi confirmada automaticamente.
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="text-sm font-semibold text-amber-900">
-                      Este pedido foi marcado como entregue
-                    </div>
-                    <div className="mt-1 text-sm text-amber-800">
-                      Caso exista divergência, você pode contestar até{" "}
-                      <span className="font-semibold">{disputeDeadlineLabel ?? "—"}</span>.
-                      Após esse prazo, a entrega será considerada confirmada automaticamente.
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {effectiveConfirmationStatus === "AGUARDANDO_CONTESTACAO" ? (
-                <div className="shrink-0">
-                  <SecondaryActionButton
-                    onClick={() => {
-                      setDisputeError("");
-                      setDisputeReason("");
-                      setDisputeNotes("");
-                      setDisputeModalOpen(true);
-                    }}
-                    disabled={!canDispute}
-                  >
-                    Contestar entrega
-                  </SecondaryActionButton>
+              {!loading && order && order.logistic_status === "ENTREGUE" ? (
+                <div className={["flex flex-wrap items-start justify-between gap-4 rounded-2xl border p-5",
+                  effectiveConfirmationStatus === "CONTESTADA" ? "border-orange-200 bg-orange-50"
+                    : effectiveConfirmationStatus === "CONFIRMADA_AUTOMATICAMENTE" ? "border-green-200 bg-green-50"
+                    : "border-amber-200 bg-amber-50"].join(" ")}>
+                  <div className="min-w-0 flex-1 text-[15px]">
+                    {effectiveConfirmationStatus === "CONTESTADA" ? (
+                      <>
+                        <div className="text-[17px] font-bold text-orange-900">Entrega contestada</div>
+                        <div className="mt-1 text-orange-800">
+                          Contestação registrada em {fmtDT(order.delivery_disputed_at)}. Motivo: <b>{order.delivery_dispute_reason}</b>.
+                          {order.delivery_dispute_notes ? <> Observação: {order.delivery_dispute_notes}</> : null}
+                        </div>
+                        <div className="mt-1 text-[14px] text-orange-700">Nossa equipe analisará a contestação e entrará em contato em breve.</div>
+                      </>
+                    ) : effectiveConfirmationStatus === "CONFIRMADA_AUTOMATICAMENTE" ? (
+                      <>
+                        <div className="text-[17px] font-bold text-green-900">Entrega confirmada automaticamente</div>
+                        <div className="mt-1 text-green-800">O prazo de contestação expirou e a entrega foi confirmada automaticamente.</div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="text-[17px] font-bold text-amber-900">Este pedido foi marcado como entregue</div>
+                        <div className="mt-1 text-amber-800">
+                          Se algo não bateu, você pode contestar até <b>{disputeDeadlineLabel ?? "—"}</b>. Depois disso, a entrega é confirmada automaticamente.
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  {effectiveConfirmationStatus === "AGUARDANDO_CONTESTACAO" ? (
+                    <button type="button" disabled={!canDispute} className={deskBtnOutline}
+                      onClick={() => { setDisputeError(""); setDisputeReason(""); setDisputeNotes(""); setDisputeModalOpen(true); }}>
+                      Contestar entrega
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
-            </div>
-          </div>
-        ) : null}
 
-        {/* Modal de contestação */}
-        {disputeModalOpen ? (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="w-full max-w-md rounded-[24px] border border-slate-200 bg-white p-6 shadow-2xl">
-              <div className="text-base font-semibold text-slate-900">
-                Contestar entrega
-              </div>
-              <div className="mt-1 text-sm text-slate-600">
-                Informe o motivo e detalhes da divergência.
-              </div>
-
-              <div className="mt-5 grid gap-4">
-                <div className="grid gap-1">
-                  <div className="text-xs font-semibold text-slate-600">
-                    Motivo da contestação <span className="text-red-500">*</span>
-                  </div>
-                  <select
-                    value={disputeReason}
-                    onChange={(e) => setDisputeReason(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none"
-                  >
-                    <option value="">Selecione o motivo...</option>
-                    {DISPUTE_REASONS.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
+              <DeskModal
+                open={disputeModalOpen}
+                onClose={() => { if (!disputeSubmitting) setDisputeModalOpen(false); }}
+                title="Contestar entrega"
+                subtitle="Informe o motivo e os detalhes da divergência."
+                width={520}
+                footer={<>
+                  <button type="button" onClick={() => setDisputeModalOpen(false)} disabled={disputeSubmitting} className={deskBtnOutline}>Cancelar</button>
+                  <button type="button" onClick={handleContestar} disabled={disputeSubmitting || !disputeReason} className={deskBtnPrimary}>
+                    {disputeSubmitting ? "Registrando…" : "Confirmar contestação"}
+                  </button>
+                </>}
+              >
+                <div className="space-y-4">
+                  <DeskField label="Motivo da contestação" req>
+                    <select value={disputeReason} onChange={(e) => setDisputeReason(e.target.value)} className={deskSelectCls}>
+                      <option value="">Selecione o motivo...</option>
+                      {DISPUTE_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                  </DeskField>
+                  <DeskField label="Observação (opcional)">
+                    <textarea value={disputeNotes} onChange={(e) => setDisputeNotes(e.target.value)} rows={3}
+                      placeholder="Descreva a divergência com mais detalhes..."
+                      className="w-full resize-none rounded-xl border border-slate-300 bg-white px-4 py-3 text-[15px] text-slate-900 outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100" />
+                  </DeskField>
+                  {disputeError ? <DeskNotice>{disputeError}</DeskNotice> : null}
                 </div>
+              </DeskModal>
 
-                <div className="grid gap-1">
-                  <div className="text-xs font-semibold text-slate-600">
-                    Observação (opcional)
-                  </div>
-                  <textarea
-                    value={disputeNotes}
-                    onChange={(e) => setDisputeNotes(e.target.value)}
-                    rows={3}
-                    placeholder="Descreva a divergência com mais detalhes..."
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none resize-none"
-                  />
-                </div>
+              {loading ? (
+                <DeskCard><DeskEmpty>Carregando…</DeskEmpty></DeskCard>
+              ) : !order ? (
+                <DeskCard><DeskEmpty>Pedido não encontrado.</DeskEmpty></DeskCard>
+              ) : (
+                <>
+                  {order.status === "awaiting_payment" ? <AwaitingPaymentBanner orderId={orderId!} /> : null}
 
-                {disputeError ? (
-                  <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                    {disputeError}
-                  </div>
-                ) : null}
-              </div>
-
-              <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
-                <SecondaryActionButton
-                  onClick={() => setDisputeModalOpen(false)}
-                  disabled={disputeSubmitting}
-                >
-                  Cancelar
-                </SecondaryActionButton>
-                <PrimaryActionButton
-                  onClick={handleContestar}
-                  disabled={disputeSubmitting || !disputeReason}
-                >
-                  {disputeSubmitting ? "Registrando..." : "Confirmar contestação"}
-                </PrimaryActionButton>
-              </div>
-            </div>
-          </div>
-        ) : null}
-
-        {loading ? (
-          <Card>
-            <div className="text-sm text-slate-600">Carregando...</div>
-          </Card>
-        ) : !order ? (
-          <Card>
-            <div className="text-sm text-slate-700">Pedido não encontrado.</div>
-          </Card>
-        ) : (
-          <>
-            {/* ── Banner: pedido aguardando pagamento com cartão ── */}
-            {order.status === "awaiting_payment" ? (
-              <AwaitingPaymentBanner orderId={orderId!} />
-            ) : null}
-
-            <div className="rounded-[24px] border border-slate-200 bg-[linear-gradient(180deg,#fbfdff_0%,#f6fafc_100%)] p-4 shadow-sm md:rounded-[30px] md:p-6">
-              <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge tone={order.status === "awaiting_payment" ? "yellow" : statusTone(order.status)}>
-                      {order.status === "awaiting_payment" ? "Aguardando pagamento" : order.status}
-                    </Badge>
-                    <Badge tone={logisticTone(order.logistic_status)}>
-                      {logisticLabel(order.logistic_status)}
-                    </Badge>
-
-                    <Badge tone={deliveryTrackingTone(order.delivery_status)}>
-                      {deliveryTrackingLabel(order.delivery_status)}
-                    </Badge>
-
-                    {edited ? (
-                      <Badge tone="blue">Ajustado pela o2distribuidora</Badge>
-                    ) : (
-                      <Badge tone="neutral">Pedido original</Badge>
-                    )}
-
-                    {order.due_date ? (
-                      order.is_paid ? (
-                        <Badge tone="green">Pago</Badge>
-                      ) : overdue ? (
-                        <Badge tone="red">Vencido</Badge>
-                      ) : (
-                        <Badge tone="green">Em dia</Badge>
-                      )
-                    ) : (
-                      <Badge tone="neutral">Sem vencimento</Badge>
-                    )}
-
-                    {order.delivery_forecast ? (
-                      forecastOverdue ? (
-                        <Badge tone="red">Entrega atrasada</Badge>
-                      ) : (
-                        <Badge tone="green">Previsão ativa</Badge>
-                      )
-                    ) : (
-                      <Badge tone="neutral">Sem previsão</Badge>
-                    )}
+                  <div className="flex flex-wrap gap-2">
+                    <DeskPill tone={order.status === "awaiting_payment" ? "amber" : tn(statusTone(order.status))}>{stLabel(order.status)}</DeskPill>
+                    <DeskPill tone={tn(logisticTone(order.logistic_status))}>{logisticLabel(order.logistic_status) === "—" ? "Recebido" : logisticLabel(order.logistic_status)}</DeskPill>
+                    <DeskPill tone={tn(deliveryTrackingTone(order.delivery_status))}>{deliveryTrackingLabel(order.delivery_status)}</DeskPill>
+                    {edited ? <DeskPill tone="blue">Ajustado pela O2 Distribuidora</DeskPill> : null}
+                    {order.delivery_forecast && forecastOverdue ? <DeskPill tone="red">Entrega atrasada</DeskPill> : null}
                   </div>
 
-                  <div className="mt-4 space-y-2 text-sm leading-6 text-slate-700 md:leading-7">
-                    <div>
-                      <span className="font-semibold text-slate-900">Entrega:</span>{" "}
-                      {deliveryLabel(order.delivery_mode)}
-                    </div>
-                    <div>
-                      <span className="font-semibold text-slate-900">Vencimento:</span>{" "}
-                      {fmtYMD(order.due_date)}
-                    </div>
-                    <div>
-                      <span className="font-semibold text-slate-900">Previsão de entrega:</span>{" "}
-                      {fmtYMD(order.delivery_forecast)}
-                    </div>
-                    {edited ? (
-                      <div>
-                        <span className="font-semibold text-slate-900">Editado em:</span>{" "}
-                        {fmtDT(order.edited_at)}
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
+                  <DeskKpis items={[
+                    { label: "Total do pedido", value: money(totalLiquido), sub: creditApplied > 0 ? `Crédito abatido ${money(creditApplied)}` : `Itens ${money(totalItens)} + frete ${money(frete)}`, icon: dIcons.money, tone: "cyan" },
+                    { label: "Pagamento", value: order.is_paid ? "Pago" : order.due_date && overdue ? "Vencido" : "Não pago", sub: order.paid_at ? fmtDT(order.paid_at) : order.payment_method ?? "—", icon: dIcons.check, tone: order.is_paid ? "green" : overdue ? "red" : "amber" },
+                    { label: "Vencimento", value: fmtYMD(order.due_date), sub: order.due_date ? (order.is_paid ? "Quitado" : overdue ? "Em atraso" : "Em dia") : "Sem vencimento", icon: dIcons.clock, tone: "slate" },
+                    { label: "Previsão de entrega", value: fmtYMD(order.delivery_forecast), sub: deliveryLabel(order.delivery_mode), icon: dIcons.truck, tone: forecastOverdue ? "red" : "violet" },
+                  ]} />
 
-                <div className="w-full rounded-[22px] border border-slate-200 bg-white p-4 shadow-sm xl:max-w-sm xl:shrink-0 xl:rounded-[24px]">
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 md:text-xs">
-                    Resumo financeiro
-                  </div>
-
-                  <div className="mt-4 space-y-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-sm text-slate-600">Itens</span>
-                      <span className="text-sm font-semibold text-slate-900">
-                        {money(totalItens)}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-sm text-slate-600">Frete</span>
-                      <span className="text-sm font-semibold text-slate-900">{money(frete)}</span>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-sm text-slate-600">Crédito abatido</span>
-                      <span className="text-sm font-semibold text-slate-900">
-                        - {money(creditApplied)}
-                      </span>
-                    </div>
-
-                    <div className="h-px bg-slate-200" />
-
-                    <div className="flex items-end justify-between gap-3">
-                      <span className="text-sm font-semibold text-slate-900">Total líquido</span>
-                      <span className="text-xl font-semibold tracking-[-0.03em] text-slate-900 md:text-2xl">
-                        {money(totalLiquido)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {edited && originalItems && originalItems.length > 0 ? (
-                <div className="mt-4 text-sm text-slate-600">
-                  Abaixo você verá o <b>pedido original</b> e o <b>pedido atual</b> após os ajustes.
-                </div>
-              ) : null}
-            </div>
-
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-6">
-              <div className="order-2 space-y-4 md:space-y-6 xl:order-1">
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
-                  <MetricCard title="Itens atuais" value={money(totalItens)} />
-                  <MetricCard title="Frete" value={money(frete)} />
-                  <div className="col-span-2 md:col-span-1">
-                    <MetricCard title="Total com frete" value={money(totalComFrete)} />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
-                  <MetricCard title="Crédito abatido" value={`- ${money(creditApplied)}`} />
-                  <MetricCard title="Total líquido" value={money(totalLiquido)} />
-                  <div className="col-span-2 md:col-span-1">
-                    <MetricCard
-                      title="Pagamento"
-                      value={order.is_paid ? "Pago" : "Não pago"}
-                      subtitle={order.paid_at ? fmtDT(order.paid_at) : order.payment_method ?? "—"}
-                    />
-                  </div>
-                </div>
-
-                <div className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm md:rounded-[30px] md:p-6">
-                  <div className="text-sm font-semibold text-slate-900">Datas do pedido</div>
-                  <div className="mt-1 text-sm text-slate-600">
-                    Linha do tempo do processo.
-                  </div>
-
-                  <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                    <div className="rounded-[20px] border border-slate-200 bg-slate-50 p-4 md:rounded-[22px]">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                        Criado
-                      </div>
-                      <div className="mt-2 text-sm font-semibold text-slate-900">
-                        {fmtDT(order.created_at)}
-                      </div>
-                    </div>
-
-                    <div className="rounded-[20px] border border-slate-200 bg-slate-50 p-4 md:rounded-[22px]">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                        Enviado
-                      </div>
-                      <div className="mt-2 text-sm font-semibold text-slate-900">
-                        {fmtDT(order.submitted_at)}
-                      </div>
-                    </div>
-
-                    <div className="rounded-[20px] border border-slate-200 bg-slate-50 p-4 md:rounded-[22px]">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                        Aprovado
-                      </div>
-                      <div className="mt-2 text-sm font-semibold text-slate-900">
-                        {fmtDT(order.approved_at)}
-                      </div>
-                    </div>
-
-                    <div className="rounded-[20px] border border-slate-200 bg-slate-50 p-4 md:rounded-[22px]">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                        Previsão
-                      </div>
-                      <div className="mt-2 text-sm font-semibold text-slate-900">
-                        {fmtYMD(order.delivery_forecast)}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm md:rounded-[30px] md:p-6">
-                  <div className="text-sm font-semibold text-slate-900">Observações</div>
-                  <div className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-700">
-                    {order.notes ?? "—"}
-                  </div>
-                </div>
-
-                <div className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm md:rounded-[30px] md:p-6">
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                    <div>
-                      <div className="text-sm font-semibold text-slate-900">
-                        Itens atuais ({items.length})
-                      </div>
-                      <div className="mt-1 text-sm text-slate-600">
-                        Itens considerados no pedido final.
-                      </div>
-                    </div>
-                  </div>
-
-                  {items.length === 0 ? (
-                    <div className="mt-6 text-sm text-slate-600">Nenhum item.</div>
-                  ) : (
-                    <>
-                      <div className="mt-6 hidden overflow-x-auto md:block">
-                        <table className="w-full border-separate border-spacing-0">
-                          <thead>
-                            <tr className="text-left text-xs text-slate-600">
-                              <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                                SKU
-                              </th>
-                              <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                                Produto
-                              </th>
-                              <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                                Unid.
-                              </th>
-                              <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3 text-right">
-                                Preço
-                              </th>
-                              <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3 text-right">
-                                Qtd
-                              </th>
-                              <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3 text-right">
-                                Total
-                              </th>
-                            </tr>
-                          </thead>
-
-                          <tbody>
+                  <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-6">
+                    <div className="min-w-0 space-y-6">
+                      <DeskCard
+                        title={`Itens do pedido (${items.length})`}
+                        subtitle={edited ? "Pedido atual, já com os ajustes feitos pela distribuidora" : "Itens considerados no pedido"}
+                      >
+                        {items.length === 0 ? (
+                          <DeskEmpty>Nenhum item.</DeskEmpty>
+                        ) : (
+                          <DeskTable minWidth={0} headers={["Produto", "Preço", "Qtd", <span key="t" className="block text-right">Total</span>]}>
                             {items.map((it) => {
                               const prod = getProduct(it.products);
-                              const sku = prod?.sku ?? "-";
-                              const name = prod?.name ?? "-";
-                              const unit = prod?.unit ?? it.unit ?? "-";
                               const unitCost = Number(it.unit_cost ?? 0) || 0;
                               const qty = Number(it.qty ?? 0) || 0;
-                              const line = qty * unitCost;
-
                               return (
-                                <tr key={it.id} className="hover:bg-slate-50">
-                                  <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4">
-                                    <div className="font-mono text-xs text-slate-600">{sku}</div>
+                                <tr key={it.id} className={deskTrCls}>
+                                  <td className={deskTdCls}>
+                                    <div className="font-semibold text-slate-900">{prod?.name ?? "-"}</div>
+                                    <div className="text-[13px] text-slate-500">SKU {prod?.sku ?? "-"} · {prod?.unit ?? it.unit ?? "-"}</div>
                                   </td>
-                                  <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 text-sm text-slate-900">
-                                    {name}
-                                  </td>
-                                  <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 text-sm text-slate-700">
-                                    {unit}
-                                  </td>
-                                  <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 text-right text-sm text-slate-900">
-                                    {money(unitCost)}
-                                  </td>
-                                  <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 text-right font-semibold text-slate-900">
-                                    {qty}
-                                  </td>
-                                  <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 text-right font-semibold text-slate-900">
-                                    {money(line)}
-                                  </td>
+                                  <td className={deskTdCls + " whitespace-nowrap text-slate-700"}>{money(unitCost)}</td>
+                                  <td className={deskTdCls + " font-semibold text-slate-900"}>{qty}</td>
+                                  <td className={deskTdCls + " whitespace-nowrap text-right font-bold text-slate-900"}>{money(qty * unitCost)}</td>
                                 </tr>
                               );
                             })}
-                          </tbody>
-                        </table>
-                      </div>
-
-                      <div className="mt-6 space-y-3 md:hidden">
-                        {items.map((it) => (
-                          <MobileItemCard key={it.id} item={it} />
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                {edited && originalItems && originalItems.length > 0 ? (
-                  <div className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm md:rounded-[30px] md:p-6">
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                      <div>
-                        <div className="text-sm font-semibold text-slate-900">
-                          Pedido original do cliente ({originalItems.length})
-                        </div>
-                        <div className="mt-1 text-sm text-slate-600">
-                          Snapshot salvo em {fmtDT(order.edited_at)}.
-                        </div>
-                      </div>
-
-                      <div className="rounded-[20px] border border-slate-200 bg-slate-50 px-4 py-3 md:rounded-[22px]">
-                        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                          Total original
-                        </div>
-                        <div className="mt-1 text-base font-semibold text-slate-900 md:text-lg">
-                          {money(originalTotal)}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-6 hidden overflow-x-auto md:block">
-                      <table className="w-full border-separate border-spacing-0">
-                        <thead>
-                          <tr className="text-left text-xs text-slate-600">
-                            <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                              SKU
-                            </th>
-                            <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                              Produto
-                            </th>
-                            <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3">
-                              Unid.
-                            </th>
-                            <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3 text-right">
-                              Preço
-                            </th>
-                            <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3 text-right">
-                              Qtd
-                            </th>
-                            <th className="whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3 text-right">
-                              Total
-                            </th>
-                          </tr>
-                        </thead>
-
-                        <tbody>
-                          {originalItems.map((it) => {
-                            const sku = it.sku ?? "-";
-                            const name = it.name ?? "-";
-                            const unit = it.product_unit ?? it.unit ?? "-";
-                            const unitCost = Number(it.unit_cost ?? 0) || 0;
-                            const qty = Number(it.qty ?? 0) || 0;
-                            const line = qty * unitCost;
-
-                            return (
-                              <tr key={it.id} className="hover:bg-slate-50">
-                                <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4">
-                                  <div className="font-mono text-xs text-slate-600">{sku}</div>
-                                </td>
-                                <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 text-sm text-slate-900">
-                                  {name}
-                                </td>
-                                <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 text-sm text-slate-700">
-                                  {unit}
-                                </td>
-                                <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 text-right text-sm text-slate-900">
-                                  {money(unitCost)}
-                                </td>
-                                <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 text-right font-semibold text-slate-900">
-                                  {qty}
-                                </td>
-                                <td className="whitespace-nowrap border-b border-slate-100 px-4 py-4 text-right font-semibold text-slate-900">
-                                  {money(line)}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <div className="mt-6 space-y-3 md:hidden">
-                      {originalItems.map((it) => (
-                        <MobileOriginalItemCard key={it.id} item={it} />
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-
-              <div className="order-1 xl:order-2">
-                <div className="xl:sticky xl:top-24">
-                  <div className="rounded-[24px] border border-slate-200 bg-[linear-gradient(180deg,#ffffff_0%,#f8fbfd_100%)] p-4 shadow-sm md:rounded-[30px] md:p-6">
-                    <div className="text-lg font-semibold tracking-[-0.02em] text-slate-900">
-                      Ações
-                    </div>
-
-                    <div className="mt-1 text-sm text-slate-600">
-                      Navegação rápida do pedido.
-                    </div>
-
-                    <div className="mt-5 grid gap-3">
-                      <PrimaryActionButton
-                        onClick={() => router.push(backTo)}
-                        fullWidth
-                      >
-                        Voltar para histórico
-                      </PrimaryActionButton>
-
-                      <SecondaryActionButton
-                        onClick={refresh}
-                        disabled={working || loading}
-                        fullWidth
-                      >
-                        {working ? "Atualizando..." : "Atualizar pedido"}
-                      </SecondaryActionButton>
-
-                      <SecondaryActionButton
-                        onClick={() => router.push(`/pedidos/${order.id}/entrega`)}
-                        disabled={!canTrackDelivery}
-                        fullWidth
-                      >
-                        Acompanhar entrega
-                      </SecondaryActionButton>
-                    </div>
-
-                    <div className="mt-5 rounded-[20px] border border-slate-200 bg-white p-4 md:rounded-[22px]">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                        Situação
-                      </div>
-
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <Badge tone={statusTone(order.status)}>{order.status}</Badge>
-                        <Badge tone={logisticTone(order.logistic_status)}>
-                          {logisticLabel(order.logistic_status)}
-                        </Badge>
-                        <Badge tone={deliveryTrackingTone(order.delivery_status)}>
-                          {deliveryTrackingLabel(order.delivery_status)}
-                        </Badge>
-                        {order.is_paid ? (
-                          <Badge tone="green">Pago</Badge>
-                        ) : (
-                          <Badge tone="yellow">Pendente</Badge>
+                          </DeskTable>
                         )}
-                      </div>
+                      </DeskCard>
+
+                      {edited && originalItems && originalItems.length > 0 ? (
+                        <DeskCard
+                          title={`Pedido original (${originalItems.length})`}
+                          subtitle={`Como você enviou · salvo em ${fmtDT(order.edited_at)}`}
+                          right={<div className="text-right"><div className="text-[13px] text-slate-500">Total original</div><div className="font-bold text-slate-900">{money(originalTotal)}</div></div>}
+                        >
+                          <DeskTable minWidth={0} headers={["Produto", "Preço", "Qtd", <span key="t" className="block text-right">Total</span>]}>
+                            {originalItems.map((it) => {
+                              const unitCost = Number(it.unit_cost ?? 0) || 0;
+                              const qty = Number(it.qty ?? 0) || 0;
+                              return (
+                                <tr key={it.id} className={deskTrCls}>
+                                  <td className={deskTdCls}>
+                                    <div className="font-semibold text-slate-700">{it.name ?? "-"}</div>
+                                    <div className="text-[13px] text-slate-500">SKU {it.sku ?? "-"} · {it.product_unit ?? it.unit ?? "-"}</div>
+                                  </td>
+                                  <td className={deskTdCls + " whitespace-nowrap text-slate-600"}>{money(unitCost)}</td>
+                                  <td className={deskTdCls + " text-slate-700"}>{qty}</td>
+                                  <td className={deskTdCls + " whitespace-nowrap text-right font-semibold text-slate-700"}>{money(qty * unitCost)}</td>
+                                </tr>
+                              );
+                            })}
+                          </DeskTable>
+                        </DeskCard>
+                      ) : null}
+
+                      <DeskCard title="Observações">
+                        <div className="whitespace-pre-wrap text-[15px] text-slate-700">{order.notes || "Nenhuma observação."}</div>
+                      </DeskCard>
                     </div>
 
-                    <div className="mt-4 rounded-[20px] border border-slate-200 bg-white p-4 md:rounded-[22px]">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                        Entrega
-                      </div>
-
-                      <div className="mt-3 space-y-3 text-sm text-slate-700">
-                        <div className="flex items-start justify-between gap-3">
-                          <span>Modalidade</span>
-                          <span className="text-right font-semibold text-slate-900">
-                            {deliveryLabel(order.delivery_mode)}
-                          </span>
-                        </div>
-
-                        <div className="flex items-start justify-between gap-3">
-                          <span>Previsão</span>
-                          <span className="text-right font-semibold text-slate-900">
-                            {fmtYMD(order.delivery_forecast)}
-                          </span>
-                        </div>
-
-                        <div className="flex items-start justify-between gap-3">
-                          <span>Status entrega</span>
-                          <span className="text-right font-semibold text-slate-900">
-                            {deliveryTrackingLabel(order.delivery_status)}
-                          </span>
-                        </div>
-
-                        <div className="flex items-start justify-between gap-3">
-                          <span>Vencimento</span>
-                          <span className="text-right font-semibold text-slate-900">
-                            {fmtYMD(order.due_date)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {!canTrackDelivery ? (
-                      <div className="mt-4 rounded-[20px] border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-600 md:rounded-[22px]">
-                        O acompanhamento da entrega será liberado quando o pedido entrar em separação, sair para entrega, for entregue ou tiver ocorrência registrada.
-                      </div>
-                    ) : null}
-
-                    {focusDoc?.reference ? (
-                      <div className="mt-4 rounded-[20px] border border-emerald-200 bg-emerald-50 p-4 md:rounded-[22px]">
-                        <div className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
-                          Nota Fiscal
-                        </div>
-
-                        <div className="mt-3 space-y-1.5 text-sm text-slate-700">
-                          {focusDoc.numero ? (
-                            <div className="flex items-center justify-between gap-3">
-                              <span className="text-slate-500">Número</span>
-                              <span className="font-semibold text-slate-900">
-                                {focusDoc.numero}{focusDoc.serie ? ` / Série ${focusDoc.serie}` : ""}
-                              </span>
-                            </div>
-                          ) : null}
-                          <div className="flex items-center justify-between gap-3">
-                            <span className="text-slate-500">Status</span>
-                            <span className="font-semibold text-emerald-700 capitalize">
-                              {focusDoc.status || "emitida"}
-                            </span>
+                    <div className="space-y-6">
+                      <DeskCard title="Resumo financeiro">
+                        <div className="space-y-3 text-[15px]">
+                          <div className="flex justify-between"><span className="text-slate-600">Itens</span><b className="text-slate-900">{money(totalItens)}</b></div>
+                          <div className="flex justify-between"><span className="text-slate-600">Frete</span><b className="text-slate-900">{money(frete)}</b></div>
+                          <div className="flex justify-between"><span className="text-slate-600">Total com frete</span><b className="text-slate-900">{money(totalComFrete)}</b></div>
+                          <div className="flex justify-between"><span className="text-slate-600">Crédito abatido</span><b className="text-slate-900">- {money(creditApplied)}</b></div>
+                          <div className="flex items-end justify-between border-t border-slate-200 pt-3">
+                            <span className="font-semibold text-slate-700">Total líquido</span>
+                            <span className="text-[24px] font-extrabold text-slate-900">{money(totalLiquido)}</span>
                           </div>
                         </div>
+                      </DeskCard>
 
-                        <div className="mt-4 grid grid-cols-2 gap-2">
-                          <a
-                            href={`/api/focus/nfe/danfe?reference=${encodeURIComponent(focusDoc.reference)}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex h-10 items-center justify-center rounded-[14px] border border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50"
-                          >
-                            ↓ DANFE
-                          </a>
-                          <a
-                            href={`/api/focus/nfe/xml?reference=${encodeURIComponent(focusDoc.reference)}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex h-10 items-center justify-center rounded-[14px] border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                          >
-                            ↓ XML
-                          </a>
-                        </div>
-                      </div>
-                    ) : null}
+                      <DeskCard title="Linha do tempo">
+                        <ol className="relative space-y-4 border-l-2 border-slate-200 pl-5">
+                          {([["Criado", fmtDT(order.created_at), !!order.created_at], ["Enviado", fmtDT(order.submitted_at), !!order.submitted_at], ["Aprovado", fmtDT(order.approved_at), !!order.approved_at], ["Previsão de entrega", fmtYMD(order.delivery_forecast), !!order.delivery_forecast]] as const).map(([l, v, on]) => (
+                            <li key={l} className="relative">
+                              <span className={["absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-white", on ? "bg-cyan-600" : "bg-slate-300"].join(" ")} />
+                              <div className="text-[14px] text-slate-500">{l}</div>
+                              <div className="font-semibold text-slate-900">{v}</div>
+                            </li>
+                          ))}
+                          {edited ? (
+                            <li className="relative">
+                              <span className="absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-white bg-blue-500" />
+                              <div className="text-[14px] text-slate-500">Ajustado pela distribuidora</div>
+                              <div className="font-semibold text-slate-900">{fmtDT(order.edited_at)}</div>
+                            </li>
+                          ) : null}
+                        </ol>
+                        {!canTrackDelivery ? (
+                          <div className="mt-4 rounded-xl bg-slate-50 px-3 py-2 text-[14px] text-slate-600">
+                            O acompanhamento da entrega é liberado quando o pedido entra em separação, sai para entrega, é entregue ou tem ocorrência.
+                          </div>
+                        ) : null}
+                      </DeskCard>
+
+                      {focusDoc?.reference ? (
+                        <DeskCard title="Nota fiscal" right={<DeskPill tone="green">{focusDoc.status || "emitida"}</DeskPill>}>
+                          {focusDoc.numero ? (
+                            <div className="mb-4 text-[15px] text-slate-700">Número <b className="text-slate-900">{focusDoc.numero}{focusDoc.serie ? ` / Série ${focusDoc.serie}` : ""}</b></div>
+                          ) : null}
+                          <div className="grid grid-cols-2 gap-2">
+                            <a href={`/api/focus/nfe/danfe?reference=${encodeURIComponent(focusDoc.reference)}`} target="_blank" rel="noreferrer" className={deskBtnOutline + " justify-center"}>
+                              <DIcon>{dIcons.download}</DIcon>DANFE
+                            </a>
+                            <a href={`/api/focus/nfe/xml?reference=${encodeURIComponent(focusDoc.reference)}`} target="_blank" rel="noreferrer" className={deskBtnOutline + " justify-center"}>
+                              <DIcon>{dIcons.download}</DIcon>XML
+                            </a>
+                          </div>
+                        </DeskCard>
+                      ) : null}
+                    </div>
                   </div>
-                </div>
-              </div>
-            </div>
-          </>
-        )}
+                </>
+              )}
+            </>
+          );
+        })()}
       </div>
       </>
     </PortalShell>
