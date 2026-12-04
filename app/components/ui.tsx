@@ -28,12 +28,12 @@ export function PageHeader({
   right?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-6">
-      <div className="min-w-0">
+    <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-start md:justify-between md:gap-x-6 md:gap-y-3">
+      <div className="min-w-0 md:min-w-[320px] md:flex-1">
         <h1 className="text-lg font-semibold text-slate-900 md:text-[34px] md:font-extrabold md:leading-tight md:tracking-[-0.03em]">{title}</h1>
         {subtitle ? <div className="mt-1 text-sm text-slate-600 md:text-[16px] md:text-slate-500">{subtitle}</div> : null}
       </div>
-      {right ? <div className="flex flex-wrap items-center justify-end gap-2 md:shrink-0 md:gap-3 md:pt-1">{right}</div> : null}
+      {right ? <div className="flex flex-wrap items-center justify-end gap-2 md:max-w-full md:gap-3 md:pt-1">{right}</div> : null}
     </div>
   );
 }
