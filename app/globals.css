@@ -30,3 +30,46 @@ html {
     font-size: 16px !important;
   }
 }
+/* ===================================================================
+   Portal renovado (computador): mesmo visual em todas as páginas.
+   Só aparência — vale apenas na tela (não na impressão) e a partir de
+   768px, dentro do conteúdo do portal (.o2-desk). Celular não muda.
+   =================================================================== */
+@media screen and (min-width: 768px) {
+  /* cantos no mesmo raio dos modelos */
+  .o2-desk .rounded-\[32px\], .o2-desk .rounded-\[30px\], .o2-desk .rounded-\[28px\],
+  .o2-desk .rounded-\[26px\], .o2-desk .rounded-\[24px\], .o2-desk .rounded-\[22px\] { border-radius: 1rem; }
+  .o2-desk .rounded-\[20px\], .o2-desk .rounded-\[18px\], .o2-desk .rounded-\[16px\] { border-radius: 0.75rem; }
+
+  /* sombras leves (cartões e botões), sem "brilho" colorido */
+  .o2-desk [class*="shadow-[0_"] { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+
+  /* rótulos em letras normais e maiores (sem CAIXA ALTA miúda) */
+  .o2-desk .uppercase { text-transform: none; letter-spacing: normal; }
+  .o2-desk .uppercase.text-\[10px\], .o2-desk .uppercase.text-\[11px\], .o2-desk .uppercase.text-xs { font-size: 14px; }
+
+  /* botões: letra um pouco maior */
+  .o2-desk button.h-11.text-sm, .o2-desk button.h-10.text-sm, .o2-desk a.h-11.text-sm { font-size: 15px; }
+
+  /* campos: borda mais visível e foco azul */
+  .o2-desk input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), .o2-desk select, .o2-desk textarea { border-color: #cbd5e1; }
+  .o2-desk input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus, .o2-desk select:focus, .o2-desk textarea:focus {
+    border-color: #06b6d4; box-shadow: 0 0 0 3px #cffafe; outline: none;
+  }
+  .o2-desk input[type="checkbox"], .o2-desk input[type="radio"] { accent-color: #0891b2; }
+
+  /* tabelas: cabeçalho cinza, letra legível */
+  .o2-desk table thead th {
+    background-color: #f1f5f9; color: #334155; font-size: 14px; font-weight: 600;
+    text-transform: none; letter-spacing: normal; padding-top: 12px; padding-bottom: 12px; border-bottom-color: transparent;
+  }
+  .o2-desk table thead th:first-child { border-top-left-radius: 0.75rem; border-bottom-left-radius: 0.75rem; }
+  .o2-desk table thead th:last-child { border-top-right-radius: 0.75rem; border-bottom-right-radius: 0.75rem; }
+  .o2-desk table tbody td { font-size: 15px; }
+  /* títulos de seção (título + descrição logo abaixo) maiores, como nos modelos */
+  .o2-desk .text-sm.font-semibold.text-slate-900:has(+ .mt-1.text-sm.text-slate-600),
+  .o2-desk .text-base.font-semibold.text-slate-900:has(+ .mt-1.text-sm.text-slate-600) { font-size: 20px; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; }
+  .o2-desk .text-sm.font-semibold.text-slate-900 + .mt-1.text-sm.text-slate-600,
+  .o2-desk .text-base.font-semibold.text-slate-900 + .mt-1.text-sm.text-slate-600 { font-size: 15px; color: #64748b; }
+}
+

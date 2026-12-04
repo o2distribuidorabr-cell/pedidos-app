@@ -352,7 +352,8 @@ export default function PortalShell({
   const pageTitle = (isAdminMode ? pageTitleFor(pathname) : null) ?? title;
 
   // telas já redesenhadas para o computador: sem a moldura branca em volta do conteúdo
-  const bareDesktop = pathname === "/adm/financeiro" || pathname === "/adm/pedidos" || pathname === "/adm/lojas" || ownMobileChrome;
+  // computador: todas as páginas sem a moldura branca (cada página usa seus próprios cartões)
+  const bareDesktop = true;
 
   const bottomTabs: { label: string; href: string; icon: TabIconName }[] = isAdminMode
     ? [
@@ -574,7 +575,7 @@ export default function PortalShell({
           </div>
         </header>
 
-        <main className="pb-[calc(84px+env(safe-area-inset-bottom))] md:px-8 md:py-8">
+        <main className="o2-desk pb-[calc(84px+env(safe-area-inset-bottom))] md:px-8 md:py-8">
           <div className={bareDesktop ? "bg-white md:bg-transparent" : "bg-white md:overflow-hidden md:rounded-[30px] md:border md:border-slate-200 md:shadow-sm"}>
             <div className={bareDesktop ? "px-4 py-4 md:p-0" : "px-4 py-4 md:p-6"}>{children}</div>
           </div>
