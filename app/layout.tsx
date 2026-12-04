@@ -22,6 +22,8 @@ export const viewport: Viewport = {
   themeColor: "#0891b2",
   width: "device-width",
   initialScale: 1,
+  // impede o celular de "dar zoom sozinho" ao tocar num campo (login etc.)
+  maximumScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
