@@ -14,6 +14,10 @@ import {
   Badge,
 } from "@/app/components/ui";
 import { MPill, MIconRefresh, mCardClass, type MTone } from "@/app/components/mobileUi";
+import {
+  DeskHeader, DeskRefreshButton, DeskNotice, DeskKpis, DeskCard, DeskTable, DeskEmpty, DeskPill,
+  DIcon, dIcons, deskSelectCls, deskBtnPrimary, deskBtnOutline, deskTdCls, deskTrCls,
+} from "@/app/components/desk";
 
 function mStatusTone(status: string): MTone {
   const t = statusTone(status);
@@ -715,259 +719,143 @@ export default function DashboardFranqueadoPage() {
       </div>
 
       {/* ===== Computador (layout original) ===== */}
+      {/* ===== Computador (layout novo) ===== */}
       <div className="hidden space-y-6 md:block">
-        <PageHeader
+        <DeskHeader
           title="Dashboard"
-          subtitle="Acompanhe compras, mix de itens, pedidos e evolução semanal."
-          right={
-            <div className="flex flex-wrap gap-2">
-              <Select value={monthYM} onChange={setMonthYM} options={monthOptions} />
-              <Button variant="secondary" onClick={refresh} disabled={loading}>
-                Atualizar
-              </Button>
-            </div>
-          }
+          subtitle="Acompanhe suas compras, pedidos e os itens mais comprados do mês."
+          actions={<>
+            <select value={monthYM} onChange={(e) => setMonthYM(e.target.value)} className={deskSelectCls + " w-[200px]"}>
+              {monthOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            <DeskRefreshButton onClick={refresh} loading={loading} disabled={loading} />
+            <button type="button" onClick={() => router.push("/pedido")} className={deskBtnPrimary}>
+              <DIcon strokeWidth={2.2}>{dIcons.plus}</DIcon>
+              Novo pedido
+            </button>
+          </>}
         />
 
-        {msg ? (
-          <Card>
-            <div className="text-sm text-red-600 whitespace-pre-wrap">{msg}</div>
-          </Card>
-        ) : null}
+        {msg ? <DeskNotice>{msg}</DeskNotice> : null}
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <StatCard
-            title="Compras no mês"
-            value={money(kpis.totalMes)}
-            subtitle={formatYMLabel(monthYM)}
-            right={<Badge tone="blue">Mês</Badge>}
-          />
+        <DeskKpis items={[
+          { label: "Compras no mês", value: money(kpis.totalMes), sub: formatYMLabel(monthYM), icon: dIcons.money, tone: "cyan" },
+          { label: "Pedidos no mês", value: integer(kpis.pedidosMes), sub: "Ver meus pedidos", icon: dIcons.box, tone: "violet", onClick: () => router.push("/pedidos") },
+          { label: "Ticket médio", value: money(kpis.ticketMedio), sub: "Valor médio por pedido", icon: dIcons.chart, tone: "green" },
+          { label: "Em aberto", value: money(kpis.emAberto), sub: "Enviados e aprovados", icon: dIcons.clock, tone: "amber" },
+        ]} />
 
-          <StatCard
-            title="Pedidos no mês"
-            value={integer(kpis.pedidosMes)}
-            subtitle="Total de pedidos por status"
-            right={<Badge tone="green">Pedidos</Badge>}
-          />
-
-          <StatCard
-            title="Ticket médio"
-            value={money(kpis.ticketMedio)}
-            subtitle="Valor médio por pedido"
-            right={<Badge tone="yellow">Médio</Badge>}
-          />
-
-          <StatCard
-            title="Em aberto"
-            value={money(kpis.emAberto)}
-            subtitle="Considerando submitted/approved"
-            right={<Badge tone="neutral">Aberto</Badge>}
-          />
-        </div>
-
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="space-y-6">
-            <div className="grid gap-4 md:grid-cols-2">
-              <Card
-                title="Compras por semana"
-                subtitle="Últimas 8 semanas consolidadas"
-                right={
-                  <Badge tone={variationTone(weeklyTrend.value)}>
-                    {weeklyTrend.label}: {variationLabel(weeklyTrend.value)}
-                  </Badge>
-                }
-              >
-                {weeklySummary.length === 0 ? (
-                  <div className="text-sm text-slate-600">Sem dados semanais ainda.</div>
-                ) : (
-                  <BarsWeeklyChart data={weeklySummary} />
-                )}
-              </Card>
-
-              <Card title="Distribuição por status" subtitle="Pedidos do mês por etapa">
-                {statusCards.length === 0 ? (
-                  <div className="text-sm text-slate-600">Sem status para este mês.</div>
-                ) : (
-                  <SimpleDonutLegend data={statusCards} />
-                )}
-              </Card>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-3">
-              <MiniKpi
-                label="Top 5 itens"
-                value={money(
-                  top5Items.reduce((acc, r) => acc + (Number(r.total_value) || 0), 0)
-                )}
-                subtitle="Valor concentrado nos 5 principais itens"
-              />
-
-              <MiniKpi
-                label="Mix total de itens"
-                value={integer(topItems.length)}
-                subtitle="Itens com compra no mês"
-              />
-
-              <MiniKpi
-                label="Concentração"
-                value={`${pct(
-                  top5Items.reduce((acc, r) => acc + (Number(r.total_value) || 0), 0),
-                  topItemsValue
-                ).toLocaleString("pt-BR", {
-                  minimumFractionDigits: 1,
-                  maximumFractionDigits: 1,
-                })}%`}
-                subtitle="Participação dos 5 principais itens"
-              />
-            </div>
-
-            <Card title="Top itens do mês" subtitle="Ranking por valor comprado">
-              {loading ? (
-                <div className="text-sm text-slate-600">Carregando...</div>
-              ) : topItems.length === 0 ? (
-                <div className="text-sm text-slate-600">
-                  Nenhum item encontrado para este mês.
-                </div>
-              ) : (
-                <Table
-                  headers={["Item", "Qtd", "Pedidos", "Valor"]}
-                  rows={tableTopItems}
-                />
-              )}
-            </Card>
-
-            <Card title="Itens com maior participação" subtitle="Leitura rápida do mix do mês">
-              {top5Items.length === 0 ? (
-                <div className="text-sm text-slate-600">Sem dados de itens.</div>
-              ) : (
-                <div className="space-y-4">
-                  {top5Items.map((item) => {
-                    const share = pct(Number(item.total_value || 0), topItemsValue);
-
-                    return (
-                      <div
-                        key={item.product_id}
-                        className="rounded-[22px] border border-slate-200 bg-white p-4"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="truncate font-semibold text-slate-900">
-                              {item.product_name ?? "-"}
-                            </div>
-                            <div className="mt-1 text-xs text-slate-500">
-                              {item.sku ? `SKU: ${item.sku}` : ""}
-                              {item.unit ? ` • Un: ${item.unit}` : ""}
-                            </div>
-                          </div>
-
-                          <div className="text-right">
-                            <div className="text-sm font-semibold text-slate-900">
-                              {money(Number(item.total_value || 0))}
-                            </div>
-                            <div className="text-xs text-slate-500">
-                              {integer(Number(item.orders_count || 0))} pedido(s)
-                            </div>
-                          </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-6">
+          <div className="min-w-0 space-y-6">
+            <DeskCard
+              title="Compras por semana"
+              subtitle="Últimas 8 semanas"
+              right={weeklySummary.length >= 2 ? (
+                <DeskPill tone={weeklyTrend.value > 0.001 ? "green" : weeklyTrend.value < -0.001 ? "red" : "slate"}>
+                  Última semana: {variationLabel(weeklyTrend.value)}
+                </DeskPill>
+              ) : null}
+            >
+              {weeklySummary.length === 0 ? (
+                <DeskEmpty>Sem dados semanais ainda.</DeskEmpty>
+              ) : (() => {
+                const max = Math.max(...weeklySummary.map((d) => d.total_value), 1);
+                return (
+                  <div className="flex h-[220px] items-end gap-4 border-b border-slate-200 px-2">
+                    {weeklySummary.map((d, i) => {
+                      const h = Math.max(4, (d.total_value / max) * 100);
+                      const last = i === weeklySummary.length - 1;
+                      return (
+                        <div key={d.week_ref} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2" title={`${integer(d.orders_count)} pedido(s)`}>
+                          <div className="whitespace-nowrap text-[12px] font-semibold text-slate-700">{money(d.total_value)}</div>
+                          <div className={["w-full max-w-[56px] rounded-t-lg", last ? "bg-cyan-600" : "bg-cyan-200"].join(" ")} style={{ height: `${h * 0.72}%` }} />
                         </div>
-
-                        <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
-                          <div
-                            className="h-full rounded-full bg-cyan-600"
-                            style={{ width: `${Math.max(share, 4)}%` }}
-                          />
-                        </div>
-
-                        <div className="mt-2 text-xs text-slate-500">
-                          Participação no mix do mês:{" "}
-                          <b>
-                            {share.toLocaleString("pt-BR", {
-                              minimumFractionDigits: 1,
-                              maximumFractionDigits: 1,
-                            })}
-                            %
-                          </b>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </Card>
-          </div>
-
-          <div>
-            <div className="xl:sticky xl:top-24">
-              <Card title="Resumo executivo" subtitle="Leitura rápida da unidade">
-                <div className="space-y-4">
-                  <SummaryBox
-                    title="Volume comprado"
-                    value={money(kpis.totalMes)}
-                    subtitle={`Período: ${formatYMLabel(monthYM)}`}
-                  />
-
-                  <SummaryBox
-                    title="Pedidos"
-                    value={integer(kpis.pedidosMes)}
-                    subtitle="Quantidade no mês"
-                  />
-
-                  <SummaryBox
-                    title="Maior item"
-                    value={topItems[0]?.product_name ?? "—"}
-                    subtitle={
-                      topItems[0]
-                        ? money(Number(topItems[0].total_value || 0))
-                        : "Sem movimentação"
-                    }
-                  />
-
-                  <SummaryBox
-                    title="Última tendência"
-                    value={variationLabel(weeklyTrend.value)}
-                    subtitle="Comparativo semanal"
-                  />
-
-                  <div className="grid gap-3">
-                    <Button onClick={() => router.push("/pedido")}>Novo pedido</Button>
-                    <Button variant="secondary" onClick={() => router.push("/pedidos")}>
-                      Ver histórico
-                    </Button>
-                    <Button variant="secondary" onClick={() => router.push("/financeiro")}>
-                      Financeiro
-                    </Button>
+                      );
+                    })}
                   </div>
+                );
+              })()}
+              {weeklySummary.length > 0 ? (
+                <div className="mt-2 flex gap-4 px-2">
+                  {weeklySummary.map((d) => (
+                    <div key={d.week_ref} className="min-w-0 flex-1 text-center text-[12px] text-slate-500">{formatWeekShort(d.week_ref)}</div>
+                  ))}
                 </div>
-              </Card>
-            </div>
+              ) : null}
+            </DeskCard>
+
+          </div>
+
+          <div className="space-y-6">
+            <DeskCard title="Pedidos por situação" subtitle="Pedidos do mês">
+              {statusMonthly.length === 0 ? (
+                <DeskEmpty>Sem pedidos neste mês.</DeskEmpty>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {statusMonthly
+                    .slice()
+                    .sort((a, b) => (Number(b.orders_count) || 0) - (Number(a.orders_count) || 0))
+                    .map((r) => {
+                      const t = mStatusTone(r.status);
+                      return (
+                        <div key={r.status} className="flex items-center justify-between gap-3 py-3">
+                          <DeskPill tone={t === "yellow" ? "amber" : t === "green" ? "green" : t === "red" ? "red" : t === "blue" ? "blue" : "slate"}>{mStatusLabel(r.status)}</DeskPill>
+                          <div className="text-right">
+                            <div className="font-bold text-slate-900">{integer(Number(r.orders_count || 0))} pedido(s)</div>
+                            <div className="text-[13px] text-slate-500">{money(Number(r.total_value || 0))}</div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </DeskCard>
+
+            <DeskCard title="Resumo do mix">
+              <div className="space-y-3 text-[15px]">
+                <div className="flex justify-between gap-3"><span className="text-slate-600">Itens diferentes comprados</span><b className="text-slate-900">{integer(topItems.length)}</b></div>
+                <div className="flex justify-between gap-3"><span className="text-slate-600">Valor dos 5 principais</span><b className="text-slate-900">{money(top5Items.reduce((acc, r) => acc + (Number(r.total_value) || 0), 0))}</b></div>
+                <div className="flex justify-between gap-3"><span className="text-slate-600">Concentração nos 5 principais</span><b className="text-slate-900">{pct(top5Items.reduce((acc, r) => acc + (Number(r.total_value) || 0), 0), topItemsValue).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</b></div>
+                <div className="flex justify-between gap-3"><span className="text-slate-600">Item mais comprado</span><b className="truncate text-right text-slate-900">{topItems[0]?.product_name ?? "—"}</b></div>
+              </div>
+            </DeskCard>
+
           </div>
         </div>
 
-        <Card title="Status do mês" subtitle="Consolidação por etapa do pedido">
-          {statusMonthly.length === 0 ? (
-            <div className="text-sm text-slate-600">Sem status para este mês.</div>
+        <DeskCard title="Itens mais comprados" subtitle={`Ranking por valor · ${formatYMLabel(monthYM)}`} pad="p-6">
+          {loading ? (
+            <DeskEmpty>Carregando…</DeskEmpty>
+          ) : topItems.length === 0 ? (
+            <DeskEmpty>Nenhum item comprado neste mês.</DeskEmpty>
           ) : (
-            <Table
-              headers={["Status", "Pedidos", "Qtd Itens", "Valor"]}
-              rows={statusMonthly
-                .slice()
-                .sort((a, b) => (Number(b.total_value) || 0) - (Number(a.total_value) || 0))
-                .map((r, idx) => [
-                  <div key={`st-${idx}`} className="flex items-center gap-2">
-                    <Badge tone={statusTone(r.status)}>{r.status}</Badge>
-                  </div>,
-                  <div key={`od-${idx}`} className="text-slate-900">
-                    {integer(Number(r.orders_count || 0))}
-                  </div>,
-                  <div key={`qt-${idx}`} className="text-slate-900">
-                    {integer(Number(r.total_qty || 0))}
-                  </div>,
-                  <div key={`vl-${idx}`} className="font-semibold text-slate-900">
-                    {money(Number(r.total_value || 0))}
-                  </div>,
-                ])}
-            />
+            <DeskTable minWidth={0} headers={["#", "Produto", "Quantidade", "Pedidos", "Participação", "Valor"]}>
+              {topItems.slice(0, 10).map((r, i) => {
+                const share = pct(Number(r.total_value || 0), topItemsValue);
+                return (
+                  <tr key={r.product_id} className={deskTrCls}>
+                    <td className={deskTdCls + " w-10 font-bold text-slate-400"}>{i + 1}</td>
+                    <td className={deskTdCls}>
+                      <div className="font-semibold text-slate-900">{r.product_name ?? "-"}</div>
+                      <div className="text-[13px] text-slate-500">{[r.sku ? `SKU ${r.sku}` : "", r.unit ? `Un. ${r.unit}` : ""].filter(Boolean).join(" · ")}</div>
+                    </td>
+                    <td className={deskTdCls}>{integer(Number(r.total_qty || 0))}</td>
+                    <td className={deskTdCls}>{integer(Number(r.orders_count || 0))}</td>
+                    <td className={deskTdCls + " w-[180px]"}>
+                      <div className="flex items-center gap-2">
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                          <div className="h-full rounded-full bg-cyan-600" style={{ width: `${Math.max(share, 3)}%` }} />
+                        </div>
+                        <span className="w-12 text-right text-[13px] text-slate-600">{share.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</span>
+                      </div>
+                    </td>
+                    <td className={deskTdCls + " whitespace-nowrap font-bold text-slate-900"}>{money(Number(r.total_value || 0))}</td>
+                  </tr>
+                );
+              })}
+            </DeskTable>
           )}
-        </Card>
+        </DeskCard>
       </div>
       </>
     </PortalShell>
