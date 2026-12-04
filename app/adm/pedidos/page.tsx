@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { submitManualPayment, type ManualPaymentPatch } from "@/lib/manualPayment";
 import ManualPaymentModal from "@/app/components/ManualPaymentModal";
+import { findProviderPayment, providerLockMessage } from "@/lib/providerPayment";
 import MobileOrders, { orderCode } from "./MobileOrders";
 
 import { PageHeader, Card, Input, Select, Badge, StatCard } from "@/app/components/ui";
@@ -543,7 +544,15 @@ export default function AdmPedidosPage() {
   const dPageSafe = Math.min(dPage, dPages);
   const dPageRows = dList.slice((dPageSafe - 1) * D_PAGE_SIZE, dPageSafe * D_PAGE_SIZE);
 
-  function askTogglePaid(o: OrderRow) {
+  async function askTogglePaid(o: OrderRow) {
+    // pago por provedor (webhook): não deixa desfazer
+    if (o.is_paid) {
+      const via = await findProviderPayment(supabase, o.id).catch(() => null);
+      if (via) {
+        alert(providerLockMessage(via));
+        return;
+      }
+    }
     setPayError("");
     setPayTarget({
       id: o.id,

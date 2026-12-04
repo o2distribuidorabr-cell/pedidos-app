@@ -9,6 +9,7 @@ import ManualPaymentModal from "@/app/components/ManualPaymentModal";
 import InstallmentsCard from "@/app/components/InstallmentsCard";
 import MobileOrderDetail from "./MobileOrderDetail";
 import { orderCode } from "../MobileOrders";
+import { findProviderPayment, providerLockMessage } from "@/lib/providerPayment";
 
 import {
   PageHeader,
@@ -511,6 +512,16 @@ export default function AdmPedidoDetalhePage() {
   const [dNotesTab, setDNotesTab] = useState<"notes" | "history">("notes");
   const [dShowOriginal, setDShowOriginal] = useState(false);
 
+  // pago por provedor (Asaas, Santander, Mercado Pago…): baixa travada
+  const [paidVia, setPaidVia] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    if (!order?.id || !order.is_paid) { setPaidVia(null); return; }
+    findProviderPayment(supabase, order.id).then((v) => { if (alive) setPaidVia(v); }).catch(() => {});
+    return () => { alive = false; };
+  }, [order?.id, order?.is_paid]);
+  const paymentLocked = !!order?.is_paid && !!paidVia;
+
   const lockedByLogistics = useMemo(() => {
     return (order?.logistic_status ?? null) === "ENTREGUE";
   }, [order?.logistic_status]);
@@ -830,6 +841,10 @@ export default function AdmPedidoDetalhePage() {
 
   // Toda baixa manual (ou desfazer) exige a senha — confirmada no servidor.
   function askPaymentPassword(patch: ManualPaymentPatch) {
+    if (paymentLocked && paidVia) {
+      setMsg(providerLockMessage(paidVia));
+      return;
+    }
     setPayError("");
     setPayPatch(patch);
   }
@@ -1394,6 +1409,7 @@ export default function AdmPedidoDetalhePage() {
         installments={installmentsCard}
         onUpdate={(patch) => updateOrder(patch as Partial<OrderRow>)}
         onTogglePaid={onTogglePaid}
+        paidVia={paymentLocked ? paidVia : null}
         onPaymentDate={(patch) => askPaymentPassword(patch as ManualPaymentPatch)}
         onOpenCredit={openCreditModal}
         onOpenSplit={openSplitModal}
@@ -2116,7 +2132,7 @@ export default function AdmPedidoDetalhePage() {
                         </div>
                         <div className={row}>
                           <span className="text-slate-600">Data:</span>
-                          <input type="date" value={isoToDateInput(order.paid_at)} disabled={saving}
+                          <input type="date" value={isoToDateInput(order.paid_at)} disabled={saving || paymentLocked}
                             onChange={(e) => askPaymentPassword({ paid_at: e.target.value ? dateInputToISO(e.target.value) : null, is_paid: e.target.value ? true : false, payment_method: order.payment_method ?? "PIX" })}
                             className={field} />
                         </div>
@@ -2140,7 +2156,13 @@ export default function AdmPedidoDetalhePage() {
                           <span className="text-slate-900">{fmtBRL(creditBalance)}</span>
                         </div>
                       </div>
-                      <button type="button" onClick={onTogglePaid} disabled={saving}
+                      {paymentLocked ? (
+                        <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-[14px] text-emerald-800">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 h-4 w-4 shrink-0"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></svg>
+                          <span>Pago pelo <b>{paidVia}</b> (confirmação automática). Não dá para desfazer nem mudar a data.</span>
+                        </div>
+                      ) : null}
+                      <button type="button" onClick={onTogglePaid} disabled={saving || paymentLocked}
                         className={["mt-4 h-11 w-full rounded-xl text-[16px] font-semibold disabled:opacity-50", order.is_paid ? "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50" : "border-2 border-cyan-600 bg-white text-cyan-700 hover:bg-cyan-50"].join(" ")}>
                         {order.is_paid ? "Marcar como não pago" : "Marcar como pago"}
                       </button>

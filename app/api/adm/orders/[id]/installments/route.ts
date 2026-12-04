@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getAdminUser, loginPasswordMatches } from "@/lib/adminAuth";
 import { isMissingTable, loadInstallments, round2, todaySP } from "@/lib/installments";
+import { findProviderPaymentForInstallment, providerLockMessage } from "@/lib/providerPayment";
 
 export const runtime = "nodejs";
 
@@ -102,6 +103,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (!parcel) return fail("Parcela não encontrada. Recarregue a página.", 404);
       const paying = body.action === "pay";
       if (paying && order.is_paid) return fail("Este pedido já está pago.", 409);
+      if (!paying && parcel.is_paid) {
+        const via = await findProviderPaymentForInstallment(supabaseAdmin, parcel.id);
+        if (via) return fail(providerLockMessage(via), 409);
+      }
 
       const paidAt = paying ? (body.paid_at ? new Date(body.paid_at) : new Date()) : null;
       if (paidAt && Number.isNaN(paidAt.getTime())) return fail("Data de pagamento inválida.");

@@ -308,6 +308,7 @@ export default function MobileOrderDetail(p: {
   installments: React.ReactNode;
   onUpdate: (patch: OrderPatch) => void;
   onTogglePaid: () => void;
+  paidVia?: string | null;
   onPaymentDate: (patch: PayPatch) => void;
   onOpenCredit: () => void;
   onOpenSplit: () => void;
@@ -521,7 +522,12 @@ export default function MobileOrderDetail(p: {
 
         {/* seções */}
         <Section icon={<ICard />} title="Pagamento" subtitle={paySubtitle} open={!!open.pay} onToggle={() => toggle("pay")}>
-          <Btn kind="primary" onClick={p.onTogglePaid} disabled={p.saving}>
+          {p.paidVia ? (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-[15px] text-emerald-800">
+              Pago pelo <b>{p.paidVia}</b> (confirmação automática). Não dá para desfazer nem mudar a data.
+            </div>
+          ) : null}
+          <Btn kind="primary" onClick={p.onTogglePaid} disabled={p.saving || !!p.paidVia}>
             {order.is_paid ? "Marcar como não pago" : "Marcar como pago"}
           </Btn>
           <div className="grid grid-cols-2 gap-3">
@@ -537,6 +543,7 @@ export default function MobileOrderDetail(p: {
                 type="date"
                 className={inputCls}
                 value={isoToDateInput(order.paid_at)}
+                disabled={!!p.paidVia}
                 onChange={(e) => {
                   const v = e.target.value;
                   p.onPaymentDate({

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getAdminUser, loginPasswordMatches } from "@/lib/adminAuth";
 import { loadInstallments } from "@/lib/installments";
+import { findProviderPayment, providerLockMessage } from "@/lib/providerPayment";
 
 export const runtime = "nodejs";
 
@@ -41,6 +42,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
 
     const body = (await request.json()) as Body;
+
+    // Pago por provedor (webhook/conciliação): não deixa desfazer nem mudar a data.
+    const { data: current } = await supabaseAdmin.from("orders").select("is_paid").eq("id", id).maybeSingle();
+    if (current?.is_paid) {
+      const via = await findProviderPayment(supabaseAdmin, id);
+      if (via) return NextResponse.json({ ok: false, message: providerLockMessage(via) }, { status: 409 });
+    }
 
     if (typeof body.password !== "string" || !body.password || !(await loginPasswordMatches(admin.email, body.password))) {
       await sleep(800); // freia tentativa em sequência
