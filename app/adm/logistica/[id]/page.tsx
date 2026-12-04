@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import L from "leaflet";
 import { supabase } from "@/lib/supabaseClient";
 import { PageHeader, Input, Badge, Select } from "@/app/components/ui";
+import { MPill, MIconRefresh, MIconUser, MIconCalendar, MIconTruck, MIconBag, mCardClass, shortCode, type MTone } from "@/app/components/mobileUi";
 
 type DeliveryStatus =
   | "PENDENTE"
@@ -300,6 +301,13 @@ function lalamoveTone(status: string | null | undefined) {
   return "neutral" as const;
 }
 
+/* cor das etiquetas no celular */
+function mBadge(tone: "neutral" | "yellow" | "blue" | "green" | "red"): MTone {
+  if (tone === "neutral") return "slate";
+  if (tone === "yellow") return "amber";
+  return tone;
+}
+
 function buildWhatsAppUrl(phone: string, message: string) {
   const cleanPhone = (phone || "").replace(/\D/g, "");
   const encoded = encodeURIComponent(message.trim());
@@ -413,7 +421,7 @@ function extractLalamoveDriverSnapshot(shipment: LalamoveShipmentRow | null) {
 function PrimaryActionButton({ children, onClick, disabled, fullWidth }: { children: React.ReactNode; onClick?: () => void; disabled?: boolean; fullWidth?: boolean; }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled}
-      className={["inline-flex h-12 items-center justify-center rounded-[18px] bg-cyan-600 px-5 text-sm font-semibold text-white shadow-[0_14px_34px_rgba(8,145,178,0.26)] transition hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-50", fullWidth ? "w-full" : ""].join(" ")}>
+      className={["inline-flex h-12 items-center justify-center rounded-[18px] bg-cyan-600 px-5 text-sm font-semibold text-white shadow-[0_14px_34px_rgba(8,145,178,0.26)] transition hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-50 max-md:h-[50px] max-md:rounded-xl max-md:bg-gradient-to-b max-md:from-cyan-600 max-md:to-cyan-700 max-md:w-full max-md:px-3 max-md:leading-tight max-md:text-[16px] max-md:font-bold", fullWidth ? "w-full" : ""].join(" ")}>
       {children}
     </button>
   );
@@ -422,7 +430,7 @@ function PrimaryActionButton({ children, onClick, disabled, fullWidth }: { child
 function SecondaryActionButton({ children, onClick, disabled, fullWidth }: { children: React.ReactNode; onClick?: () => void; disabled?: boolean; fullWidth?: boolean; }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled}
-      className={["inline-flex h-12 items-center justify-center rounded-[18px] border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 shadow-[0_6px_18px_rgba(15,23,42,0.05)] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50", fullWidth ? "w-full" : ""].join(" ")}>
+      className={["inline-flex h-12 items-center justify-center rounded-[18px] border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 shadow-[0_6px_18px_rgba(15,23,42,0.05)] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 max-md:h-[50px] max-md:rounded-xl max-md:w-full max-md:px-3 max-md:leading-tight max-md:text-[16px] max-md:shadow-none", fullWidth ? "w-full" : ""].join(" ")}>
       {children}
     </button>
   );
@@ -1329,7 +1337,7 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
 
   function renderProviderSelectorCard() {
     return (
-      <div className="rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm max-md:rounded-[22px] max-md:border-slate-100 max-md:p-4 max-md:shadow-[0_4px_18px_rgba(15,23,42,0.06)]">
         <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Provedor da entrega</div>
         <div className="mt-1 text-sm text-slate-600">Escolha quem vai conduzir esta entrega dentro da logística.</div>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
@@ -1344,7 +1352,7 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
   function renderRouteStopsCard() {
     if (!isMultiStop) return null;
     return (
-      <div className="rounded-[26px] border border-violet-200 bg-white p-4 shadow-sm md:p-5">
+      <div className="rounded-[26px] border border-violet-200 bg-white p-4 shadow-sm md:p-5 max-md:rounded-[22px] max-md:shadow-[0_4px_18px_rgba(15,23,42,0.06)]">
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="text-base font-semibold text-slate-900">Rota com múltiplas paradas</div>
@@ -1445,7 +1453,7 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
     const quoteCurrency = isMultiStop ? routeData?.lalamove_price_currency : shipment?.price_currency;
 
     return (
-      <div className="rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm md:p-5">
+      <div className="rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm md:p-5 max-md:rounded-[22px] max-md:border-slate-100 max-md:p-4 max-md:shadow-[0_4px_18px_rgba(15,23,42,0.06)]">
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="text-base font-semibold text-slate-900">Configuração da corrida Lalamove</div>
@@ -1561,7 +1569,7 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
     const currency = isMultiStop ? routeData?.lalamove_price_currency : shipment?.price_currency;
 
     return (
-      <div className="rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm md:p-5">
+      <div className="rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm md:p-5 max-md:rounded-[22px] max-md:border-slate-100 max-md:p-4 max-md:shadow-[0_4px_18px_rgba(15,23,42,0.06)]">
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="text-base font-semibold text-slate-900">Corrida Lalamove</div>
@@ -1618,7 +1626,7 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
 
   function renderLalamoveMapCard(heightClass = "h-[360px]") {
     return (
-      <div className="rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm md:p-5">
+      <div className="rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm md:p-5 max-md:rounded-[22px] max-md:border-slate-100 max-md:p-4 max-md:shadow-[0_4px_18px_rgba(15,23,42,0.06)]">
         <div className="flex items-center justify-between gap-3">
           <div>
             <div className="text-base font-semibold text-slate-900">Mapa da corrida</div>
@@ -1686,7 +1694,7 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
               <span className="inline-flex items-center gap-1">🏪 <span>Entrega</span></span>
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-wrap gap-2 max-md:grid max-md:grid-cols-1">
               <SecondaryActionButton onClick={() => setFollowVehicle((v) => !v)}>
                 {followVehicle ? "Seguindo motorista" : "Seguir motorista"}
               </SecondaryActionButton>
@@ -1721,7 +1729,7 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
       <div className="space-y-6">
         <PageHeader title={isDispatchMode ? "Saída para entrega" : "Logística da entrega"} subtitle="Carregando dados da operação."
           right={<Link href="/adm/logistica"><SecondaryActionButton>Voltar</SecondaryActionButton></Link>} />
-        <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6"><div className="text-sm text-slate-600">Carregando...</div></div>
+        <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6 max-md:rounded-[22px] max-md:border-slate-100 max-md:p-4 max-md:shadow-[0_4px_18px_rgba(15,23,42,0.06)]"><div className="text-sm text-slate-600">Carregando...</div></div>
       </div>
     );
   }
@@ -1731,7 +1739,7 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
       <div className="space-y-6">
         <PageHeader title={isDispatchMode ? "Saída para entrega" : "Logística da entrega"} subtitle="Pedido não encontrado."
           right={<Link href="/adm/logistica"><SecondaryActionButton>Voltar</SecondaryActionButton></Link>} />
-        <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6">
+        <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6 max-md:rounded-[22px] max-md:border-slate-100 max-md:p-4 max-md:shadow-[0_4px_18px_rgba(15,23,42,0.06)]">
           <div className="rounded-[22px] border border-red-200 bg-red-50 p-4 text-sm text-red-700">Não foi possível localizar este pedido.</div>
         </div>
       </div>
@@ -1752,8 +1760,86 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
     ? `Pedido ${id.slice(0, 8)} • ${getProviderLabel(selectedProvider)}`
     : "Controle operacional da entrega, rastreio e confirmação.";
 
+  // só visual (celular): resumo do topo
+  const mStatus = overview?.delivery_status ?? "PENDENTE";
+  const mDriverName = isLalamove ? lalamoveDriverName : overview?.delivery_driver_name;
+  const mDriverPhone = isLalamove ? lalamoveDriverPhone : overview?.delivery_driver_phone;
+  const mLalaStatus = isMultiStop ? routeData?.lalamove_status : shipment?.provider_status;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 md:space-y-6">
+      {/* ===== Celular: cabeçalho e resumo no estilo app ===== */}
+      <div className="-mx-4 -mt-4 bg-white px-4 pb-1 pt-3 md:hidden">
+        <div className="flex items-center gap-2">
+          <Link href={isDispatchMode ? "/adm/expedicao" : "/adm/logistica"} aria-label="Voltar" className="-ml-2 grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-700 active:bg-slate-100">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6"><path d="M15 5l-7 7 7 7" /></svg>
+          </Link>
+          <div className="min-w-0 flex-1">
+            <div className="text-[13px] font-semibold uppercase tracking-wide text-slate-400">
+              {isDispatchMode ? "Saída para entrega" : isMultiStop ? `Rota · ${routeStops.length} paradas` : "Logística"}
+            </div>
+            <div className="truncate text-[20px] font-extrabold tracking-[-0.01em] text-slate-900">Pedido {shortCode(id)}</div>
+          </div>
+          <button type="button" onClick={() => loadAllData(true)} disabled={refreshing} aria-label="Atualizar"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-slate-200 text-cyan-700 active:bg-slate-100 disabled:opacity-50">
+            <span className={refreshing ? "animate-spin" : ""}><MIconRefresh /></span>
+          </button>
+        </div>
+
+        <div className={`mt-3 ${mCardClass}`}>
+          <div className="truncate px-1 text-[19px] font-extrabold uppercase tracking-[-0.01em] text-slate-900">
+            {isMultiStop ? routeStops.map((s) => s.store_name?.split(" ")[0] ?? "Loja").join(", ") : storeLabel}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2 px-1">
+            <MPill tone={mBadge(deliveryTone(mStatus))}>{getDeliveryStatusLabel(mStatus)}</MPill>
+            {isLalamove ? (
+              <MPill tone={mBadge(lalamoveTone(mLalaStatus))}>Lalamove: {humanizeProviderStatus(mLalaStatus)}</MPill>
+            ) : !isPickup && overview?.tracking_status ? (
+              <MPill tone={mBadge(trackingTone(overview.tracking_status))}>Rastreio: {getTrackingStatusLabel(overview.tracking_status)}</MPill>
+            ) : null}
+            {isMultiStop ? (
+              <MPill tone="violet">{routeStops.filter((s) => s.status === "CONFIRMADO").length}/{routeStops.length} paradas</MPill>
+            ) : null}
+          </div>
+          <div className="mt-3 space-y-2 px-1 text-[16px] text-slate-800">
+            <div className="flex items-center gap-3">
+              <span className="text-slate-700">{isPickup ? <MIconBag /> : <MIconTruck />}</span>
+              <span>{isPickup ? "Retirada no centro de distribuição" : getProviderLabel(selectedProvider)}</span>
+            </div>
+            {!isPickup ? (
+              <div className="flex items-center gap-3">
+                <span className="text-slate-700"><MIconUser /></span>
+                {mDriverName ? (
+                  <span className="min-w-0 truncate">
+                    {mDriverName}
+                    {mDriverPhone ? <span className="text-slate-500"> · {mDriverPhone}</span> : null}
+                  </span>
+                ) : (
+                  <span className="text-slate-500">Motorista não informado</span>
+                )}
+              </div>
+            ) : null}
+            <div className="flex items-center gap-3">
+              <span className="text-slate-700"><MIconCalendar /></span>
+              <span className="min-w-0 truncate">
+                {overview?.delivery_finished_at ? (
+                  <>Concluído {formatDateTime(overview.delivery_finished_at)}</>
+                ) : overview?.delivery_started_at ? (
+                  <>Saída {formatDateTime(overview.delivery_started_at)}</>
+                ) : (
+                  <span className="text-slate-500">Ainda não saiu para entrega</span>
+                )}
+              </span>
+            </div>
+          </div>
+          <div className="mt-3 border-t border-slate-200" />
+          <Link href={`/adm/pedidos/${id}`} className="mt-3 flex h-[46px] w-full items-center justify-center rounded-xl border border-slate-200 text-[16px] font-semibold text-slate-700 active:bg-slate-50">
+            Abrir pedido
+          </Link>
+        </div>
+      </div>
+
+      <div className="max-md:hidden">
       <PageHeader
         title={pageTitle}
         subtitle={pageSubtitle}
@@ -1769,6 +1855,7 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
           </div>
         }
       />
+      </div>
 
       {message ? (
         <div className={`rounded-[26px] border p-4 text-sm shadow-sm ${messageTone === "green" ? "border-green-200 bg-green-50 text-green-700" : "border-red-200 bg-red-50 text-red-700"}`}>
@@ -1783,7 +1870,7 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
       {renderRouteStopsCard()}
 
       {/* Métricas — rota múltipla mostra resumo da rota; pedido único mostra dados do pedido */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 max-md:hidden md:grid-cols-2 xl:grid-cols-4">
         {isMultiStop ? (
           <>
             <MetricCard title="Paradas na rota" value={`${routeStops.length} paradas`} subtitle={`${routeStops.filter(s => s.status === "CONFIRMADO").length} concluídas`} />
@@ -1808,11 +1895,11 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
         )}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="space-y-6">
+      <div className="grid gap-4 md:gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="space-y-4 md:space-y-6">
           {isPickup ? (
             /* RETIRADA: card informativo — confirmação é feita pelo cliente no portal */
-            <div className="rounded-[30px] border border-amber-200 bg-amber-50 p-5 shadow-sm md:p-6">
+            <div className="rounded-[30px] border border-amber-200 bg-amber-50 p-5 shadow-sm md:p-6 max-md:rounded-[22px] max-md:p-4">
               <div className="flex items-start gap-4">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] bg-amber-100 text-2xl">🏪</div>
                 <div>
@@ -1910,12 +1997,12 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
             <>
               {renderLalamoveRequestCard()}
               {renderLalamoveShipmentCard()}
-              {renderLalamoveMapCard("h-[460px]")}
+              {renderLalamoveMapCard("h-[460px] max-md:h-[320px]")}
             </>
           ) : (
             <>
               {/* Motorista autônomo */}
-              <div id="driver-form-section" className={["rounded-[30px] border bg-white p-5 shadow-sm md:p-6", showDriverValidation && !driverDataValid ? "border-red-300" : "border-slate-200"].join(" ")}>
+              <div id="driver-form-section" className={["rounded-[30px] border bg-white p-5 shadow-sm md:p-6 max-md:rounded-[22px] max-md:p-4 max-md:shadow-[0_4px_18px_rgba(15,23,42,0.06)]", showDriverValidation && !driverDataValid ? "border-red-300" : "border-slate-200"].join(" ")}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="text-sm font-semibold text-slate-900">Dados do motorista</div>
                   {showDriverValidation && !driverDataValid ? (
@@ -1944,17 +2031,17 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
                     Preencha o <b>nome</b> e o <b>telefone</b> do motorista antes de sair para entrega.
                   </div>
                 ) : null}
-                <div className="mt-6 flex flex-wrap gap-3">
+                <div className="mt-6 flex flex-wrap gap-3 max-md:grid max-md:grid-cols-2 max-md:gap-2">
                   <PrimaryActionButton onClick={handleSaveDriver} disabled={savingDriver}>{savingDriver ? "Salvando..." : "Salvar motorista"}</PrimaryActionButton>
                   <SecondaryActionButton onClick={handleMarkSeparation} disabled={markingSeparation}>{markingSeparation ? "Processando..." : "Marcar em separação"}</SecondaryActionButton>
                 </div>
               </div>
 
               {!isMultiStop && !isLalamove ? (
-                <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6">
+                <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6 max-md:rounded-[22px] max-md:border-slate-100 max-md:p-4 max-md:shadow-[0_4px_18px_rgba(15,23,42,0.06)]">
                   <div className="text-sm font-semibold text-slate-900">Saída para entrega</div>
                   <div className="mt-1 text-sm text-slate-600">Ao iniciar a entrega, o sistema gera link de rastreio e código de confirmação.</div>
-                  <div className="mt-6 flex flex-wrap gap-3">
+                  <div className="mt-6 flex flex-wrap gap-3 max-md:grid max-md:grid-cols-2 max-md:gap-2">
                     <PrimaryActionButton
                       onClick={handleStartDelivery}
                       disabled={startingDelivery || !canStartDelivery || !driverDataValid}>
@@ -1980,7 +2067,7 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
                   <div className="mt-6">
                     <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Link do motorista</div>
                     <div className="mt-2 rounded-[18px] border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-900 break-all">{trackingLink || "O link aparecerá após sair para entrega."}</div>
-                    <div className="mt-3 flex flex-wrap gap-2">
+                    <div className="mt-3 flex flex-wrap gap-2 max-md:grid max-md:grid-cols-2 max-md:gap-2">
                       <SecondaryActionButton disabled={!trackingLink} onClick={() => trackingLink && handleCopyText(trackingLink, "Link copiado.")}>Copiar link</SecondaryActionButton>
                       <a href={driverWhatsAppUrl || "#"} target="_blank" rel="noreferrer"><SecondaryActionButton disabled={!trackingLink}>Enviar por WhatsApp</SecondaryActionButton></a>
                     </div>
@@ -2037,10 +2124,10 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
 
               {/* Mapa */}
               {internalHasMap && internalLastLat != null && internalLastLng != null ? (
-                <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6">
+                <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6 max-md:rounded-[22px] max-md:border-slate-100 max-md:p-4 max-md:shadow-[0_4px_18px_rgba(15,23,42,0.06)]">
                   <div className="text-sm font-semibold text-slate-900">Mapa e rastreio</div>
                   <div className="mt-4 overflow-hidden rounded-[24px] border border-slate-200">
-                    <div className="h-[460px] w-full">
+                    <div className="h-[460px] w-full max-md:h-[320px]">
                       <MapContainer key={mapKey} center={[internalLastLat, internalLastLng]} zoom={16} scrollWheelZoom style={{ height: "100%", width: "100%" }}>
                         <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
                         <Circle center={[internalLastLat, internalLastLng]} radius={Math.max(Number(internalLastAccuracy ?? 15), 8)} pathOptions={{ color: "#0891b2", fillColor: "#22d3ee", fillOpacity: 0.18 }} />
@@ -2074,7 +2161,7 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
                       </MapContainer>
                     </div>
                   </div>
-                  <div className="mt-4 flex flex-wrap gap-3">
+                  <div className="mt-4 flex flex-wrap gap-3 max-md:grid max-md:grid-cols-2 max-md:gap-2">
                     <SecondaryActionButton disabled={!internalHasMap} onClick={() => { setFollowVehicle(true); setMapKey((k) => k + 1); }}>Centralizar no mapa</SecondaryActionButton>
                     {internalMapOpenUrl ? <a href={internalMapOpenUrl} target="_blank" rel="noreferrer"><SecondaryActionButton>Abrir no Google Maps</SecondaryActionButton></a> : null}
                   </div>
@@ -2087,9 +2174,9 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
         {/* Sidebar */}
         <div>
           <div className="xl:sticky xl:top-24">
-            <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-              <div className="text-lg font-semibold tracking-[-0.02em] text-slate-900">Ações</div>
-              <div className="mt-6 grid gap-3">
+            <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm md:p-6 max-md:rounded-[22px] max-md:border-slate-100 max-md:p-4 max-md:shadow-[0_4px_18px_rgba(15,23,42,0.06)]">
+              <div className="text-lg font-semibold tracking-[-0.02em] text-slate-900 max-md:hidden">Ações</div>
+              <div className="mt-6 grid gap-3 max-md:hidden">
                 <SecondaryActionButton onClick={() => loadAllData(true)} disabled={refreshing}>{refreshing ? "Atualizando..." : "Atualizar entrega"}</SecondaryActionButton>
                 {isLalamove && <SecondaryActionButton onClick={() => handleLalamoveAutofill(true)} disabled={autofilling}>{autofilling ? "Preenchendo..." : "Preencher automático"}</SecondaryActionButton>}
                 {isLalamove && <SecondaryActionButton onClick={() => handleLalamoveSync(true)} disabled={lalamoveSyncing || !hasLalamoveOrder}>{lalamoveSyncing ? "Sincronizando..." : "Sincronizar Lalamove"}</SecondaryActionButton>}
@@ -2097,7 +2184,7 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
                 <Link href={`/adm/pedidos/${id}`}><PrimaryActionButton>Abrir pedido</PrimaryActionButton></Link>
               </div>
 
-              <div className="mt-6 rounded-[22px] border border-slate-200 bg-white p-4">
+              <div className="mt-6 rounded-[22px] border border-slate-200 bg-white p-4 max-md:mt-0">
                 <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Resumo rápido</div>
                 <div className="mt-3 space-y-2 text-sm text-slate-700">
                   <div className="flex items-center justify-between gap-3"><span>Status</span><Badge tone={deliveryTone(overview?.delivery_status ?? "PENDENTE")}>{getDeliveryStatusLabel(overview?.delivery_status ?? "PENDENTE")}</Badge></div>

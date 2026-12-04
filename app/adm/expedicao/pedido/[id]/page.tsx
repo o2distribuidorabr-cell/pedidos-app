@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { requireAdminOrRedirect } from "@/lib/requireAdmin";
 import { PageHeader, Card, Badge } from "@/app/components/ui";
+import { MPill, MSummary, MIconTruck, MIconBag, MIconCalendar, mCardClass, shortCode } from "@/app/components/mobileUi";
 
 type OrderRow = {
   id: string;
@@ -254,8 +255,123 @@ export default function AdmExpedicaoPedidoPage() {
     );
   }
 
+  const mStatus = order.logistic_status ?? "RECEBIDO";
+
   return (
-    <div className="space-y-5">
+    <>
+    {/* ===== Celular (layout de app) ===== */}
+    <div className="-mx-4 -my-4 md:hidden">
+      <div className="bg-white px-4 pb-4 pt-3">
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => router.push("/adm/expedicao")} aria-label="Voltar"
+            className="-ml-2 grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-700 active:bg-slate-100">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6"><path d="M15 5l-7 7 7 7" /></svg>
+          </button>
+          <div className="min-w-0 flex-1">
+            <div className="text-[13px] font-semibold uppercase tracking-wide text-slate-400">Pedido para separação</div>
+            <div className="truncate text-[20px] font-extrabold tracking-[-0.01em] text-slate-900">Pedido {shortCode(order.id)}</div>
+          </div>
+        </div>
+
+        <div className={`mt-3 ${mCardClass}`}>
+          <div className="px-1">
+            <div className="truncate text-[19px] font-extrabold uppercase tracking-[-0.01em] text-slate-900">
+              {order.stores?.name || "Loja não identificada"}
+            </div>
+            {order.stores?.legal_name ? <div className="mt-0.5 truncate text-[14px] text-slate-500">{order.stores.legal_name}</div> : null}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2 px-1">
+            <MPill tone={mStatus === "EM_SEPARACAO" ? "amber" : mStatus === "ENTREGUE" ? "green" : "blue"}>
+              {mStatus === "EM_SEPARACAO" ? "Em separação" : mStatus === "ENTREGUE" ? "Entregue" : "Recebido"}
+            </MPill>
+            <MPill tone={order.is_paid ? "green" : "yellow"}>
+              {order.is_paid ? "Pago" : "Pendente"} · {paymentLabel(order.payment_method)}
+            </MPill>
+          </div>
+          <div className="mt-3 space-y-2 px-1 text-[16px] text-slate-800">
+            <div className="flex items-center gap-3">
+              <span className="text-slate-700">{order.delivery_mode === "RETIRADA" ? <MIconBag /> : <MIconTruck />}</span>
+              <span>
+                {order.delivery_mode === "FRETE" ? "Entrega" : deliveryModeLabel(order.delivery_mode)}
+                {Number(order.freight_fee) > 0 ? <span className="text-slate-500"> · frete {fmtBRL(order.freight_fee)}</span> : null}
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-slate-700"><MIconCalendar /></span>
+              <span>Previsão {fmtDate(order.delivery_forecast)}</span>
+            </div>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-200 px-1 pt-3 text-[14px]">
+            <div>
+              <div className="text-slate-500">Criado</div>
+              <div className="font-semibold text-slate-900">{fmtDT(order.created_at)}</div>
+            </div>
+            <div>
+              <div className="text-slate-500">Aprovado</div>
+              <div className="font-semibold text-slate-900">{fmtDT(order.approved_at)}</div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4">
+          <MSummary
+            items={[
+              { label: "Itens", value: totals.lines },
+              { label: "Quantidade", value: fmtNumBR(totals.qtyTotal) },
+              { label: "Valor", value: <span className="text-[20px]">{fmtBRL(totals.valueTotal)}</span> },
+            ]}
+          />
+        </div>
+      </div>
+
+      <div className="min-h-[40vh] bg-slate-50 px-4 pb-6 pt-5">
+        {msg ? (
+          <div className="mb-4 whitespace-pre-wrap rounded-2xl border border-slate-200 bg-white p-4 text-[15px] text-slate-700">{msg}</div>
+        ) : null}
+
+        <div className="mb-4 text-[17px] font-bold text-slate-900">Itens para separar</div>
+
+        {items.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-10 text-center text-slate-500">
+            Nenhum item encontrado neste pedido.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {items.map((item, index) => {
+              const unit = item.products?.unit || item.unit || "UN";
+              const total = Number(item.qty ?? 0) * Number(item.unit_cost ?? 0);
+              return (
+                <div key={item.id} className={mCardClass}>
+                  <div className="flex items-start gap-3 px-1">
+                    <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-100 text-[14px] font-bold text-slate-600">{index + 1}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[17px] font-extrabold leading-snug text-slate-900">{item.products?.name || "Produto sem nome"}</div>
+                      <div className="mt-1 text-[14px] text-slate-500">
+                        {item.products?.sku || "Sem SKU"} <span className="mx-1">•</span> {fmtBRL(total)}
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <div className="text-[22px] font-bold leading-none text-cyan-700">{fmtNumBR(item.qty)}</div>
+                      <div className="mt-1 text-[13px] font-semibold uppercase text-slate-500">{unit}</div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {order.notes ? (
+          <div className={`mt-4 ${mCardClass}`}>
+            <div className="px-1 text-[13px] font-semibold uppercase tracking-wide text-slate-400">Observações</div>
+            <div className="mt-2 whitespace-pre-wrap px-1 text-[15px] text-slate-700">{order.notes}</div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+
+    {/* ===== Computador (layout original) ===== */}
+    <div className="hidden space-y-5 md:block">
       <PageHeader
         title="Pedido para separação"
         subtitle="Visão operacional da expedição"
@@ -453,5 +569,6 @@ export default function AdmExpedicaoPedidoPage() {
         </div>
       ) : null}
     </div>
+    </>
   );
 }
