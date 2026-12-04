@@ -382,14 +382,14 @@ export default function PortalShell({
 
       <aside
         className={[
-          "fixed inset-y-0 left-0 z-50 w-80 max-w-[88vw] border-r border-slate-200 bg-white transition-transform duration-200 lg:z-30 lg:w-[272px] lg:translate-x-0 lg:pointer-events-auto",
+          "fixed inset-y-0 left-0 z-50 w-80 max-w-[88vw] border-r border-slate-200 bg-white transition-transform duration-200 lg:z-30 lg:border-[#0f1e36] lg:bg-[#0f1e36] lg:w-[272px] lg:translate-x-0 lg:pointer-events-auto",
           menuOpen ? "translate-x-0 pointer-events-auto" : "-translate-x-full pointer-events-none",
         ].join(" ")}
         aria-hidden={!menuOpen}
       >
         <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain px-3 py-5 [-webkit-overflow-scrolling:touch] touch-pan-y">
           <div className="flex items-center justify-between px-3 lg:px-3">
-            <Link href={isAdminMode ? "/adm/dashboard" : "/dashboard"} onClick={() => setMenuOpen(false)} className="text-[52px] font-extrabold leading-none tracking-[-0.06em] text-cyan-600" title="O2 Distribuidora">O2</Link>
+            <Link href={isAdminMode ? "/adm/dashboard" : "/dashboard"} onClick={() => setMenuOpen(false)} className="text-[52px] font-extrabold leading-none tracking-[-0.06em] text-cyan-600 lg:text-cyan-400" title="O2 Distribuidora">O2</Link>
             <div className="lg:hidden">
               <TopButton onClick={() => setMenuOpen(false)} title="Fechar">
                 <CloseIcon />
@@ -407,10 +407,10 @@ export default function PortalShell({
 
           <div className="mt-auto shrink-0 pt-6">
             {settingsOpen ? (
-              <div className="mb-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <div className="mb-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 lg:border-white/10 lg:bg-white/5">
                 <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Logado como</div>
-                <div className="mt-1 truncate text-sm font-semibold text-slate-900">{loading ? "..." : userEmail}</div>
-                <div className="mt-0.5 truncate text-xs text-slate-500">
+                <div className="mt-1 truncate text-sm font-semibold text-slate-900 lg:text-white">{loading ? "..." : userEmail}</div>
+                <div className="mt-0.5 truncate text-xs text-slate-500 lg:text-slate-400">
                   {isAdminMode ? "Portal administrativo" : `Loja: ${loading ? "..." : storeName}`}
                 </div>
                 <button
@@ -423,12 +423,12 @@ export default function PortalShell({
                 </button>
               </div>
             ) : null}
-            <div className="border-t border-slate-200 pt-3">
+            <div className="border-t border-slate-200 pt-3 lg:border-white/15">
               <button
                 type="button"
                 onClick={() => setSettingsOpen((v) => !v)}
                 aria-expanded={settingsOpen}
-                className={["flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[16px] transition", settingsOpen ? "bg-cyan-50 font-semibold text-cyan-700" : "font-medium text-slate-800 hover:bg-slate-50"].join(" ")}
+                className={["flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[16px] transition", settingsOpen ? "bg-cyan-50 font-semibold text-cyan-700 lg:bg-cyan-100 lg:text-slate-900" : "font-medium text-slate-800 hover:bg-slate-50 lg:text-white lg:hover:bg-white/10"].join(" ")}
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden>
                   <circle cx="12" cy="12" r="3" />

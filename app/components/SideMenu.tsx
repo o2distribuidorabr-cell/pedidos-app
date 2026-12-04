@@ -212,10 +212,10 @@ function TopLink({
       onClick={onNavigate}
       className={[
         "flex items-center gap-3 rounded-xl px-3 py-3 text-[16px] transition",
-        active ? "bg-cyan-50 font-semibold text-cyan-700" : "font-medium text-slate-800 hover:bg-slate-50",
+        active ? "bg-cyan-50 font-semibold text-cyan-700 lg:bg-cyan-100 lg:text-slate-900" : "font-medium text-slate-800 hover:bg-slate-50 lg:text-white lg:hover:bg-white/10",
       ].join(" ")}
     >
-      <span className={active ? "text-cyan-600" : "text-slate-700"}>
+      <span className={active ? "text-cyan-600 lg:text-slate-900" : "text-slate-700 lg:text-white"}>
         <Icon name={icon} />
       </span>
       {label}
@@ -230,10 +230,10 @@ function SubLink({ href, label, active, onNavigate }: { href: string; label: str
       onClick={onNavigate}
       className={[
         "relative block rounded-lg py-2 pl-4 pr-3 text-[14px] transition",
-        active ? "bg-cyan-50 font-semibold text-cyan-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+        active ? "bg-cyan-50 font-semibold text-cyan-700 lg:bg-cyan-100 lg:text-slate-900" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:text-slate-300 lg:hover:bg-white/10 lg:hover:text-white",
       ].join(" ")}
     >
-      {active ? <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-cyan-600" /> : null}
+      {active ? <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-cyan-600 lg:bg-cyan-500" /> : null}
       {label}
     </Link>
   );
@@ -360,14 +360,14 @@ export default function SideMenu({
                   aria-expanded={isOpen}
                   className={[
                     "flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[16px] transition",
-                    hasActive ? "bg-cyan-50 font-semibold text-cyan-700" : "font-medium text-slate-800 hover:bg-slate-50",
+                    hasActive ? "bg-cyan-50 font-semibold text-cyan-700 lg:bg-cyan-100 lg:text-slate-900" : "font-medium text-slate-800 hover:bg-slate-50 lg:text-white lg:hover:bg-white/10",
                   ].join(" ")}
                 >
-                  <span className={hasActive ? "text-cyan-600" : "text-slate-700"}>
+                  <span className={hasActive ? "text-cyan-600 lg:text-slate-900" : "text-slate-700 lg:text-white"}>
                     <Icon name={g.icon} />
                   </span>
                   <span className="flex-1 truncate whitespace-nowrap">{g.label}</span>
-                  <span className={["text-slate-300 transition-transform duration-200", isOpen ? "rotate-90" : ""].join(" ")}>
+                  <span className={["text-slate-300 transition-transform duration-200 lg:text-slate-400", isOpen ? "rotate-90" : ""].join(" ")}>
                     <Icon name="chevron" className="h-4 w-4" />
                   </span>
                 </button>
@@ -379,7 +379,7 @@ export default function SideMenu({
                   ].join(" ")}
                 >
                   <div className="overflow-hidden">
-                    <div className="mb-1 ml-[21px] mt-0.5 space-y-0.5 border-l border-slate-200 pl-2">
+                    <div className="mb-1 ml-[21px] mt-0.5 space-y-0.5 border-l border-slate-200 pl-2 lg:border-white/15">
                       {g.items.map((it) => (
                         <SubLink
                           key={it.href}
