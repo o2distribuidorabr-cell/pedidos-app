@@ -18,10 +18,12 @@ type IconName =
   | "wallet"
   | "box"
   | "folder"
+  | "dollar"
+  | "doc"
   | "search"
   | "chevron";
 
-function Icon({ name, className = "h-[18px] w-[18px]" }: { name: IconName; className?: string }) {
+function Icon({ name, className = "h-[22px] w-[22px]" }: { name: IconName; className?: string }) {
   const p = {
     home: <path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10" />,
     cart: (
@@ -52,6 +54,13 @@ function Icon({ name, className = "h-[18px] w-[18px]" }: { name: IconName; class
       </>
     ),
     box: <path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9" />,
+    dollar: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M14.8 9.2c-.5-.9-1.6-1.4-2.8-1.4-1.6 0-2.8.8-2.8 2.1 0 2.9 5.8 1.5 5.8 4.3 0 1.3-1.3 2.2-3 2.2-1.3 0-2.5-.6-3-1.6M12 6v1.8M12 16.4V18" />
+      </>
+    ),
+    doc: <path d="M7 3h7l5 5v13H7zM14 3v5h5M10 12h6M10 16h6" />,
     folder: <path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />,
     search: (
       <>
@@ -117,7 +126,7 @@ const ADMIN_GROUPS: Group[] = [
   {
     id: "fiscal",
     label: "Fiscal",
-    icon: "receipt",
+    icon: "doc",
     items: [
       { label: "Emissão fiscal", href: "/adm/emissao-fiscal", allowed: (p) => p.can_fiscal_issue },
       { label: "Importar XML compra", href: "/adm/importar-xml", allowed: (p) => p.can_fiscal_issue },
@@ -128,7 +137,7 @@ const ADMIN_GROUPS: Group[] = [
   {
     id: "financeiro",
     label: "Financeiro",
-    icon: "wallet",
+    icon: "dollar",
     items: [
       { label: "Financeiro", href: "/adm/financeiro", allowed: (p) => p.can_financial },
       { label: "Extrato de crédito", href: "/adm/credito", exact: true, allowed: (p) => p.can_credit },
@@ -202,11 +211,11 @@ function TopLink({
       href={href}
       onClick={onNavigate}
       className={[
-        "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition",
-        active ? "bg-cyan-600 text-white shadow-[0_10px_24px_rgba(8,145,178,0.22)]" : "text-slate-700 hover:bg-slate-100",
+        "flex items-center gap-3 rounded-xl px-3 py-3 text-[16px] transition",
+        active ? "bg-cyan-50 font-semibold text-cyan-700" : "font-medium text-slate-800 hover:bg-slate-50",
       ].join(" ")}
     >
-      <span className={active ? "text-white" : "text-slate-400"}>
+      <span className={active ? "text-cyan-600" : "text-slate-700"}>
         <Icon name={icon} />
       </span>
       {label}
@@ -220,7 +229,7 @@ function SubLink({ href, label, active, onNavigate }: { href: string; label: str
       href={href}
       onClick={onNavigate}
       className={[
-        "relative block rounded-lg py-2 pl-4 pr-3 text-[13px] transition",
+        "relative block rounded-lg py-2 pl-4 pr-3 text-[14px] transition",
         active ? "bg-cyan-50 font-semibold text-cyan-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
       ].join(" ")}
     >
@@ -256,9 +265,9 @@ export default function SideMenu({
     [permissions]
   );
 
-  // o grupo da página atual começa aberto; o resto, fechado (até o usuário clicar)
+  // grupos começam fechados (o da página atual fica destacado); abre ao clicar
   const activeGroupId = groups.find((g) => g.items.some((it) => isActive(pathname, it)))?.id;
-  const isGroupOpen = (id: string) => open[id] ?? id === activeGroupId;
+  const isGroupOpen = (id: string) => open[id] ?? false;
 
   function toggle(id: string) {
     setOpen((o) => ({ ...o, [id]: !isGroupOpen(id) }));
@@ -292,7 +301,7 @@ export default function SideMenu({
 
   return (
     <div>
-      <label className="relative mb-4 block">
+      <label className="relative mb-4 block lg:hidden">
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
           <Icon name="search" className="h-4 w-4" />
         </span>
@@ -350,16 +359,15 @@ export default function SideMenu({
                   onClick={() => toggle(g.id)}
                   aria-expanded={isOpen}
                   className={[
-                    "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition hover:bg-slate-100",
-                    hasActive ? "text-cyan-700" : "text-slate-700",
+                    "flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[16px] transition",
+                    hasActive ? "bg-cyan-50 font-semibold text-cyan-700" : "font-medium text-slate-800 hover:bg-slate-50",
                   ].join(" ")}
                 >
-                  <span className={hasActive ? "text-cyan-600" : "text-slate-400"}>
+                  <span className={hasActive ? "text-cyan-600" : "text-slate-700"}>
                     <Icon name={g.icon} />
                   </span>
-                  <span className="flex-1">{g.label}</span>
-                  <span className="text-[11px] font-medium text-slate-400">{g.items.length}</span>
-                  <span className={["text-slate-400 transition-transform duration-200", isOpen ? "rotate-90" : ""].join(" ")}>
+                  <span className="flex-1 truncate whitespace-nowrap">{g.label}</span>
+                  <span className={["text-slate-300 transition-transform duration-200", isOpen ? "rotate-90" : ""].join(" ")}>
                     <Icon name="chevron" className="h-4 w-4" />
                   </span>
                 </button>

@@ -2,7 +2,6 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import BrandMark from "./BrandMark";
 import Link from "next/link";
 import SideMenu, { pageTitleFor } from "./SideMenu";
 import WhatsNewModal from "./WhatsNewModal";
@@ -156,6 +155,7 @@ export default function PortalShell({
   const userMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [adminPermissions, setAdminPermissions] = useState<AdminPermissions>(
     clonePermissions(EMPTY_ADMIN_PERMISSIONS)
@@ -382,14 +382,14 @@ export default function PortalShell({
 
       <aside
         className={[
-          "fixed inset-y-0 left-0 z-50 w-80 max-w-[88vw] border-r border-slate-200 bg-white transition-transform duration-200 lg:z-30 lg:w-64 lg:translate-x-0 lg:pointer-events-auto",
+          "fixed inset-y-0 left-0 z-50 w-80 max-w-[88vw] border-r border-slate-200 bg-white transition-transform duration-200 lg:z-30 lg:w-[272px] lg:translate-x-0 lg:pointer-events-auto",
           menuOpen ? "translate-x-0 pointer-events-auto" : "-translate-x-full pointer-events-none",
         ].join(" ")}
         aria-hidden={!menuOpen}
       >
-        <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain px-4 py-5 [-webkit-overflow-scrolling:touch] touch-pan-y">
-          <div className="flex items-center justify-between">
-            <BrandMark isAdmin={isAdminMode} />
+        <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain px-3 py-5 [-webkit-overflow-scrolling:touch] touch-pan-y">
+          <div className="flex items-center justify-between px-3 lg:px-3">
+            <Link href={isAdminMode ? "/adm/dashboard" : "/dashboard"} onClick={() => setMenuOpen(false)} className="text-[52px] font-extrabold leading-none tracking-[-0.06em] text-cyan-600" title="O2 Distribuidora">O2</Link>
             <div className="lg:hidden">
               <TopButton onClick={() => setMenuOpen(false)} title="Fechar">
                 <CloseIcon />
@@ -397,7 +397,7 @@ export default function PortalShell({
             </div>
           </div>
 
-          <div className="mt-6 shrink-0">
+          <div className="mt-8 shrink-0">
             <SideMenu
               isAdmin={isAdminMode}
               permissions={adminPermissions}
@@ -405,25 +405,45 @@ export default function PortalShell({
             />
           </div>
 
-          <div className="mt-auto pt-6 shrink-0">
-            <div className="rounded-2xl border border-slate-200 bg-[linear-gradient(180deg,#fbfdff_0%,#f6fafc_100%)] px-4 py-3">
-              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Portal</div>
-              <div className="mt-2 text-sm font-semibold text-slate-900">
-                {isAdminMode ? "Administrador" : "Cliente"}
+          <div className="mt-auto shrink-0 pt-6">
+            {settingsOpen ? (
+              <div className="mb-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Logado como</div>
+                <div className="mt-1 truncate text-sm font-semibold text-slate-900">{loading ? "..." : userEmail}</div>
+                <div className="mt-0.5 truncate text-xs text-slate-500">
+                  {isAdminMode ? "Portal administrativo" : `Loja: ${loading ? "..." : storeName}`}
+                </div>
+                <button
+                  onClick={onLogout}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-100"
+                  type="button"
+                >
+                  <LogoutIcon />
+                  Sair
+                </button>
               </div>
-              {!isAdminMode ? (
-                <div className="mt-1 text-xs text-slate-500 truncate">{loading ? "..." : storeName}</div>
-              ) : (
-                <div className="mt-1 text-xs text-slate-500">Área administrativa</div>
-              )}
+            ) : null}
+            <div className="border-t border-slate-200 pt-3">
+              <button
+                type="button"
+                onClick={() => setSettingsOpen((v) => !v)}
+                aria-expanded={settingsOpen}
+                className={["flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[16px] transition", settingsOpen ? "bg-cyan-50 font-semibold text-cyan-700" : "font-medium text-slate-800 hover:bg-slate-50"].join(" ")}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden>
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.6 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z" />
+                </svg>
+                Configurações
+              </button>
             </div>
           </div>
         </div>
       </aside>
 
-      <div className="min-h-screen lg:pl-64">
+      <div className="min-h-screen lg:pl-[272px]">
         <header className={`${ownMobileChrome ? "hidden md:block " : ""}sticky top-0 z-30 border-b border-transparent bg-white/95 backdrop-blur md:border-slate-200 md:bg-white/85`}>
-          <div className="flex items-center justify-between gap-3 px-4 py-3 md:px-8 md:py-4">
+          <div className="flex items-center justify-between gap-3 px-4 py-3 md:px-8 md:py-4 lg:py-2.5">
             <div className="flex min-w-0 items-center gap-3">
               {/* celular: ícone simples */}
               <button
@@ -487,7 +507,7 @@ export default function PortalShell({
                 {/* celular: só o avatar */}
                 <button
                   onClick={() => setUserMenuOpen((v) => !v)}
-                  className="grid h-11 w-11 place-items-center rounded-full bg-cyan-100/70 text-[15px] font-bold text-cyan-800 transition active:bg-cyan-100 md:hidden"
+                  className="grid h-11 w-11 place-items-center rounded-full bg-cyan-100/70 text-[15px] font-bold text-cyan-800 transition active:bg-cyan-100 md:hidden lg:grid lg:h-10 lg:w-10 lg:bg-cyan-600 lg:text-[14px] lg:text-white lg:hover:bg-cyan-700"
                   type="button"
                   title="Minha conta"
                 >
@@ -496,7 +516,7 @@ export default function PortalShell({
 
                 <button
                   onClick={() => setUserMenuOpen((v) => !v)}
-                  className="hidden items-center gap-3 rounded-[20px] border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-[0_6px_18px_rgba(15,23,42,0.05)] transition hover:bg-slate-50 md:flex"
+                  className="hidden items-center gap-3 rounded-[20px] border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-[0_6px_18px_rgba(15,23,42,0.05)] transition hover:bg-slate-50 md:flex lg:hidden"
                   type="button"
                 >
                   <span className="grid h-10 w-10 place-items-center rounded-[16px] bg-cyan-600 text-xs font-semibold text-white shadow-[0_10px_24px_rgba(8,145,178,0.28)]">

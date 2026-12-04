@@ -1416,16 +1416,16 @@ export default function AdmFinanceiroPage() {
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[900px] border-collapse text-[15px]">
+                <table className="w-full min-w-[860px] border-collapse text-[15px]">
                   <thead>
                     <tr className="bg-slate-50 text-left text-[14px] font-semibold text-slate-700">
-                      <th className="rounded-l-xl px-4 py-3">Loja / Descrição</th>
-                      <th className="px-4 py-3">Referência</th>
-                      <th className="px-4 py-3">Vencimento</th>
-                      <th className="px-4 py-3">Valor</th>
-                      <th className="px-4 py-3">Pagamento</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="rounded-r-xl px-4 py-3">Ações</th>
+                      <th className="rounded-l-xl px-3 py-3">Loja / Descrição</th>
+                      <th className="px-3 py-3">Referência</th>
+                      <th className="px-3 py-3">Vencimento</th>
+                      <th className="px-3 py-3">Valor</th>
+                      <th className="px-3 py-3">Pagamento</th>
+                      <th className="px-3 py-3">Status</th>
+                      <th className="rounded-r-xl px-3 py-3">Ações</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1436,14 +1436,14 @@ export default function AdmFinanceiroPage() {
                         : { t: "Em aberto", c: "bg-sky-100 text-cyan-700" };
                       return (
                         <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50/70">
-                          <td className="px-4 py-3">
+                          <td className="min-w-[210px] px-3 py-3">
                             <div className="font-bold text-slate-900">{r.store_name}</div>
                             <div className="text-[14px] text-slate-500">
                               Pedido de produtos · {r.created_at ? new Date(r.created_at).toLocaleDateString("pt-BR") : "—"} · {logisticLabel(r.logistic_status)}
                             </div>
                           </td>
-                          <td className="px-4 py-3 text-slate-700">{orderCode(r.id)}</td>
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-3 text-slate-700">{orderCode(r.id)}</td>
+                          <td className="px-3 py-3">
                             {editingDueDateId === r.id ? (
                               <input type="date" autoFocus disabled={savingDueDateId === r.id} defaultValue={r.due_date ?? ""}
                                 onBlur={(e) => { updateDueDate(r.id, e.target.value); }}
@@ -1455,11 +1455,11 @@ export default function AdmFinanceiroPage() {
                               </>
                             )}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-3">
                             <div className="font-semibold text-slate-900">{money(r.a_pagar_exib)}</div>
                             <ParcelasInfo r={r} />
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-3">
                             {editingPaymentId === r.id ? (
                               <select autoFocus disabled={savingPaymentId === r.id} defaultValue={r.payment_method ?? ""}
                                 onBlur={() => setEditingPaymentId(null)} onChange={(e) => updatePaymentMethod(r.id, e.target.value)}
@@ -1476,10 +1476,10 @@ export default function AdmFinanceiroPage() {
                               </>
                             )}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-3">
                             <span className={["inline-flex whitespace-nowrap rounded-full px-3 py-1 text-[14px] font-semibold", st.c].join(" ")}>{st.t}</span>
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-3">
                             <div className="flex items-center gap-3">
                               <button type="button" onClick={() => router.push(`/adm/pedidos/${r.id}`)} className="whitespace-nowrap font-semibold text-cyan-700 hover:underline">Ver detalhes</button>
                               <div className="relative">
