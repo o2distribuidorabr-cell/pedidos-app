@@ -149,13 +149,22 @@ export function MSectionLabel({ children, first }: { children: React.ReactNode; 
 }
 
 /* Caixa cinza de resumo com 3 números lado a lado */
+/* valores longos (ex.: R$ 5.016,30) ficam menores para caber sem cortar */
+function mSummarySize(v: React.ReactNode) {
+  const n = typeof v === "string" || typeof v === "number" ? String(v).length : 0;
+  if (n > 10) return "text-[16px]";
+  if (n > 7) return "text-[20px]";
+  if (n > 5) return "text-[24px]";
+  return "text-[28px]";
+}
+
 export function MSummary({ items }: { items: Array<{ label: string; value: React.ReactNode; danger?: boolean }> }) {
   return (
     <div className="grid grid-cols-3 rounded-2xl bg-slate-100/70 py-4">
       {items.map((it, i) => (
-        <div key={it.label} className={["min-w-0 px-4", i > 0 ? "border-l border-slate-200" : ""].join(" ")}>
+        <div key={it.label} className={["min-w-0 px-3", i > 0 ? "border-l border-slate-200" : ""].join(" ")}>
           <div className="truncate text-[14px] text-slate-600">{it.label}</div>
-          <div className={["mt-1.5 truncate text-[28px] font-bold leading-none tracking-[-0.02em]", it.danger ? "text-red-600" : "text-slate-900"].join(" ")}>
+          <div className={["mt-1.5 truncate font-bold leading-none tracking-[-0.02em]", mSummarySize(it.value), it.danger ? "text-red-600" : "text-slate-900"].join(" ")}>
             {it.value}
           </div>
         </div>

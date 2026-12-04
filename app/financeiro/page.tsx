@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { Card, PageHeader, Select, StatCard, Input, Badge } from "@/app/components/ui";
 import PortalShell from "@/app/components/PortalShell";
+import { MPill, MSheet, MChip, MSectionLabel, MActionButton, MIconFilter, MIconRefresh, mCardClass, shortCode, type MTone } from "@/app/components/mobileUi";
 import { installmentDue, loadInstallments, round2, type Installment } from "@/lib/installments";
 
 type OrderRow = {
@@ -185,6 +186,12 @@ function dueBadge(s: RowUi["due_status"]) {
   if (s === "VENCIDO") return <Badge tone="red">Vencido</Badge>;
   if (s === "A_VENCER") return <Badge tone="yellow">A vencer</Badge>;
   return <Badge tone="neutral">—</Badge>;
+}
+
+function mFinDT(iso: string | null | undefined) {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? String(iso) : d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 }
 
 function daysLateYMD(dueYmd: string) {
@@ -388,6 +395,8 @@ export default function FinanceiroFranqueadoPage() {
   const [dateFrom, setDateFrom] = useState<string>("");
   const [dateTo, setDateTo] = useState<string>("");
   const [dueFilter, setDueFilter] = useState<string>("all");
+  const [mFinFilterOpen, setMFinFilterOpen] = useState(false);
+  const mFinFiltersOn = paidFilter !== "all" || statusFilter !== "all" || deliveryFilter !== "all" || dueFilter !== "all" || !!dateFrom || !!dateTo;
 
   const [userEmail, setUserEmail] = useState<string>("");
 
@@ -1368,7 +1377,265 @@ export default function FinanceiroFranqueadoPage() {
 
   return (
     <PortalShell title="Financeiro" subtitle="Resumo de pedidos, crédito e pagamentos">
-      <div className="space-y-6">
+      <>
+      {/* ===== Celular (layout de app) ===== */}
+      <div className="-mx-4 -my-4 md:hidden">
+        <div className="px-4 pt-4">
+          {msg ? (
+            <div className="mb-4 whitespace-pre-wrap rounded-2xl border border-red-200 bg-red-50 p-4 text-[15px] text-red-700">{msg}</div>
+          ) : null}
+
+          <div className="rounded-[22px] bg-gradient-to-br from-cyan-600 to-cyan-800 p-5 text-white shadow-[0_10px_30px_rgba(8,145,178,0.30)]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[14px] font-medium text-cyan-100">Em aberto</div>
+              <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[12px] font-semibold">PIX · {providerLabel(pixProvider)}</span>
+            </div>
+            <div className="mt-1 text-[32px] font-extrabold leading-tight tracking-[-0.02em]">{money(resumo.totalAberto)}</div>
+            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/20 pt-3">
+              <div className="min-w-0">
+                <div className="text-[12px] text-cyan-100">Vencidos</div>
+                <div className={["truncate text-[17px] font-bold", resumo.totalVencido > 0 ? "text-red-200" : ""].join(" ")}>{money(resumo.totalVencido)}</div>
+              </div>
+              <div className="min-w-0">
+                <div className="text-[12px] text-cyan-100">A vencer</div>
+                <div className="truncate text-[17px] font-bold">{money(resumo.totalAVencer)}</div>
+              </div>
+              <div className="min-w-0">
+                <div className="text-[12px] text-cyan-100">Crédito</div>
+                <div className="truncate text-[17px] font-bold">{money(creditBalance)}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 flex gap-2 pb-4">
+            <button type="button" onClick={() => setMFinFilterOpen(true)}
+              className={[
+                "flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border text-[16px] font-semibold",
+                mFinFiltersOn ? "border-cyan-600 bg-cyan-50 text-cyan-800" : "border-slate-200 bg-white text-slate-700",
+              ].join(" ")}>
+              <MIconFilter /> Filtros{mFinFiltersOn ? " ativos" : ""}
+            </button>
+            <button type="button" onClick={onReload} aria-label="Atualizar"
+              className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-cyan-700">
+              <MIconRefresh />
+            </button>
+          </div>
+        </div>
+
+        <div className="min-h-[50vh] space-y-3 bg-slate-50 px-4 pb-6 pt-4">
+          {vencidosLista.length > 0 ? (
+            <div className="rounded-[22px] border border-red-200 bg-red-50 p-4">
+              <div className="flex items-center justify-between">
+                <div className="text-[16px] font-bold text-red-800">Vencidos</div>
+                <MPill tone="red">{vencidosLista.length}</MPill>
+              </div>
+              <div className="mt-2 divide-y divide-red-100">
+                {vencidosLista.map((r) => (
+                  <div key={r.key} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <div className="text-[15px] font-semibold text-slate-900">
+                        Pedido {shortCode(r.id)}{r.installment_label ? <span className="font-normal text-slate-500"> · {r.installment_label}</span> : null}
+                      </div>
+                      <div className="text-[13px] text-red-700">Venceu {fmtDateOnly(r.due_date)} · {r.late_days} dia(s) de atraso</div>
+                    </div>
+                    <div className="shrink-0 text-[15px] font-bold text-slate-900">{money(r.a_pagar_com_encargos)}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {proximosVencimentos.length > 0 ? (
+            <div className="rounded-[22px] border border-amber-200 bg-amber-50 p-4">
+              <div className="flex items-center justify-between">
+                <div className="text-[16px] font-bold text-amber-900">Vencem em até 7 dias</div>
+                <MPill tone="amber">{proximosVencimentos.length}</MPill>
+              </div>
+              <div className="mt-2 divide-y divide-amber-100">
+                {proximosVencimentos.map((r) => (
+                  <div key={r.key} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <div className="text-[15px] font-semibold text-slate-900">
+                        Pedido {shortCode(r.id)}{r.installment_label ? <span className="font-normal text-slate-500"> · {r.installment_label}</span> : null}
+                      </div>
+                      <div className="text-[13px] text-amber-800">
+                        Vence {fmtDateOnly(r.due_date)} · {r.days_to_due === 0 ? "hoje" : `faltam ${r.days_to_due} dia(s)`}
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-[15px] font-bold text-slate-900">{money(r.a_pagar)}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="flex items-center justify-between px-1 pt-1">
+            <div className="text-[17px] font-bold text-slate-900">Títulos</div>
+            <div className="text-[14px] text-slate-500">{rows.length} {rows.length === 1 ? "item" : "itens"}</div>
+          </div>
+
+          {rows.length === 0 ? (
+            <div className={mCardClass + " text-center text-[15px] text-slate-500"}>Nenhum dado encontrado.</div>
+          ) : (
+            rows.map((r) => {
+              const hasCharges =
+                r.late_days > 0 &&
+                (r.late_fee > 0 || r.late_interest > 0) &&
+                !r.is_paid &&
+                r.due_status === "VENCIDO";
+              const canPayPix = !r.is_paid && (hasCharges ? r.a_pagar_com_encargos : r.a_pagar) > 0;
+              const dueTone: MTone = r.due_status === "PAGO" ? "green" : r.due_status === "VENCIDO" ? "red" : r.due_status === "A_VENCER" ? "yellow" : "slate";
+              const dueText = r.due_status === "PAGO" ? "Pago" : r.due_status === "VENCIDO" ? "Vencido" : r.due_status === "A_VENCER" ? "A vencer" : "Sem vencimento";
+              const logTone = logisticTone(r.logistic_status);
+              return (
+                <div key={r.key} className={mCardClass}>
+                  <button type="button" onClick={() => router.push(`/pedidos/${r.id}`)} className="block w-full text-left">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-[17px] font-bold text-slate-900">Pedido {shortCode(r.id)}</div>
+                        <div className="text-[13px] text-slate-500">
+                          {r.installment_label ? <span className="font-semibold text-cyan-700">{r.installment_label} · </span> : null}
+                          {mFinDT(r.created_at)}
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="text-[12px] text-slate-500">{r.is_paid ? "Pago" : "A pagar"}</div>
+                        <div className="text-[19px] font-extrabold text-slate-900">{money(hasCharges ? r.a_pagar_com_encargos : r.a_pagar)}</div>
+                      </div>
+                    </div>
+
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      <MPill tone={dueTone}>{dueText}</MPill>
+                      {r.logistic_status ? (
+                        <MPill tone={logTone === "neutral" ? "slate" : logTone}>{logisticLabel(r.logistic_status)}</MPill>
+                      ) : null}
+                      <MPill tone="slate">{deliveryLabel(r.delivery_mode)}</MPill>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 rounded-xl bg-slate-50 px-3 py-2.5 text-[14px]">
+                      <span className="text-slate-500">Vencimento</span>
+                      <span className={["text-right font-semibold", r.due_status === "VENCIDO" ? "text-red-600" : "text-slate-900"].join(" ")}>
+                        {r.due_date ? fmtDateOnly(r.due_date) : "-"}
+                      </span>
+                      <span className="text-slate-500">Mercadoria</span>
+                      <span className="text-right text-slate-900">{money(r.mercadoria)}</span>
+                      {r.delivery_mode === "FRETE" ? (
+                        <>
+                          <span className="text-slate-500">Frete</span>
+                          <span className="text-right text-slate-900">{money(r.frete)}</span>
+                        </>
+                      ) : null}
+                      {r.credit_applied > 0 ? (
+                        <>
+                          <span className="text-slate-500">Crédito</span>
+                          <span className="text-right text-slate-900">- {money(r.credit_applied)}</span>
+                        </>
+                      ) : null}
+                      {hasCharges ? (
+                        <>
+                          <span className="text-slate-500">Multa + juros</span>
+                          <span className="text-right text-red-600">{money(r.late_fee + r.late_interest)}</span>
+                        </>
+                      ) : null}
+                      {r.is_paid ? (
+                        <>
+                          <span className="text-slate-500">Pago em</span>
+                          <span className="text-right text-slate-900">{mFinDT(r.paid_at)}{r.payment_method ? ` · ${r.payment_method}` : ""}</span>
+                        </>
+                      ) : null}
+                    </div>
+                  </button>
+
+                  {canPayPix ? (
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <MActionButton onClick={() => openPixForOrder(r)}>Pagar com PIX</MActionButton>
+                      <MActionButton solid={false} onClick={() => router.push(`/pedidos/${r.id}`)}>Ver pedido</MActionButton>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <MSheet open={mFinFilterOpen} onClose={() => setMFinFilterOpen(false)} title="Filtros">
+          <MSectionLabel first>Vencimento</MSectionLabel>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {[
+              { value: "all", label: "Todos" },
+              { value: "A_VENCER", label: "A vencer" },
+              { value: "VENCIDO", label: "Vencidos" },
+              { value: "PAGO", label: "Pagos" },
+              { value: "SEM_VENCIMENTO", label: "Sem vencimento" },
+            ].map((o) => (
+              <MChip key={o.value} active={dueFilter === o.value} onClick={() => setDueFilter(o.value)}>{o.label}</MChip>
+            ))}
+          </div>
+
+          <MSectionLabel>Pagamento</MSectionLabel>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {[
+              { value: "all", label: "Todos" },
+              { value: "paid", label: "Pagos" },
+              { value: "unpaid", label: "Não pagos" },
+            ].map((o) => (
+              <MChip key={o.value} active={paidFilter === o.value} onClick={() => setPaidFilter(o.value)}>{o.label}</MChip>
+            ))}
+          </div>
+
+          <MSectionLabel>Situação do pedido</MSectionLabel>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {[
+              { value: "all", label: "Todos" },
+              { value: "submitted", label: "Enviado" },
+              { value: "approved", label: "Aprovado" },
+              { value: "rejected", label: "Rejeitado" },
+              { value: "draft", label: "Rascunho" },
+            ].map((o) => (
+              <MChip key={o.value} active={statusFilter === o.value} onClick={() => setStatusFilter(o.value)}>{o.label}</MChip>
+            ))}
+          </div>
+
+          <MSectionLabel>Entrega</MSectionLabel>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {[
+              { value: "all", label: "Todas" },
+              { value: "RETIRADA", label: "Retirada" },
+              { value: "FRETE", label: "Frete" },
+            ].map((o) => (
+              <MChip key={o.value} active={deliveryFilter === o.value} onClick={() => setDeliveryFilter(o.value)}>{o.label}</MChip>
+            ))}
+          </div>
+
+          <MSectionLabel>Período (criação)</MSectionLabel>
+          <div className="mt-2 grid grid-cols-2 gap-3">
+            <label className="block">
+              <span className="mb-1 block text-[13px] text-slate-500">De</span>
+              <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)}
+                className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-slate-900 outline-none focus:border-cyan-500" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[13px] text-slate-500">Até</span>
+              <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)}
+                className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-slate-900 outline-none focus:border-cyan-500" />
+            </label>
+          </div>
+
+          <div className="mt-6 grid grid-cols-2 gap-3">
+            <button type="button"
+              onClick={() => { setPaidFilter("all"); setStatusFilter("all"); setDeliveryFilter("all"); setDueFilter("all"); setDateFrom(""); setDateTo(""); }}
+              className="h-12 rounded-xl border border-slate-200 font-semibold text-slate-700">
+              Limpar
+            </button>
+            <button type="button" onClick={() => { setMFinFilterOpen(false); onReload(); }} className="h-12 rounded-xl bg-cyan-600 font-semibold text-white">
+              Aplicar filtros
+            </button>
+          </div>
+        </MSheet>
+      </div>
+
+      {/* ===== Computador (layout original) ===== */}
+      <div className="hidden space-y-6 md:block">
         <PageHeader
           title="Financeiro"
           subtitle={`Painel financeiro da unidade • Provedor PIX ativo: ${providerLabel(pixProvider)}`}
@@ -1808,6 +2075,7 @@ export default function FinanceiroFranqueadoPage() {
             </>
           )}
         </div>
+      </div>
 
         {pixOpen ? (
           <div className="fixed inset-0 z-[60] bg-black/40" role="dialog" aria-modal="true">
@@ -1958,7 +2226,7 @@ export default function FinanceiroFranqueadoPage() {
             </div>
           </div>
         ) : null}
-      </div>
+      </>
     </PortalShell>
   );
 }

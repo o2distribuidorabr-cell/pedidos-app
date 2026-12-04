@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabaseClient";
 import JSZip from "jszip";
 
 import PortalShell from "@/app/components/PortalShell";
+import { MPill, MSheet, MSheetButton, MChip, MSectionLabel, MSummary, MSearchBar, MIconRefresh, MIconTruck, MIconBag, MIconDots, mCardClass, shortCode, type MTone } from "@/app/components/mobileUi";
 import { PageHeader, Card, Badge } from "@/app/components/ui";
 
 type OrderRow = {
@@ -455,6 +456,30 @@ function TopInfoCard({
   );
 }
 
+/* celular: rótulos e cores */
+function mShortDate(iso: string | null | undefined) {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "-";
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function mStatusLabel(s: string) {
+  if (s === "submitted") return "Enviado";
+  if (s === "approved") return "Aprovado";
+  if (s === "rejected") return "Rejeitado";
+  if (s === "draft") return "Rascunho";
+  return s;
+}
+
+function mLogTone(v: OrderRow["logistic_status"]): MTone {
+  if (v === "EM_SEPARACAO") return "amber";
+  if (v === "SAIU_PARA_ENTREGA") return "violet";
+  if (v === "ENTREGUE") return "green";
+  return "blue";
+}
+
 function MobileOrderCard({
   order,
   onOpen,
@@ -624,6 +649,12 @@ export default function HistoricoPedidosPage() {
   const [dueFilter, setDueFilter] = useState<string>("all");
   const [dateFrom, setDateFrom] = useState<string>("");
   const [dateTo, setDateTo] = useState<string>("");
+
+  // só visual (celular)
+  const [mFilterOpen, setMFilterOpen] = useState(false);
+  const [mSelecting, setMSelecting] = useState(false);
+  const [mActionOrder, setMActionOrder] = useState<OrderUi | null>(null);
+  const mFiltersOn = statusFilter !== "all" || paidFilter !== "all" || dueFilter !== "all" || !!dateFrom || !!dateTo;
 
   function toISOStart(dateStr: string) {
     const [y, m, d] = dateStr.split("-").map(Number);
@@ -934,7 +965,243 @@ export default function HistoricoPedidosPage() {
 
   return (
     <PortalShell title="Pedidos" subtitle="Histórico de pedidos">
-      <div className="space-y-4 md:space-y-6">
+      {/* ===== Celular (layout de app) ===== */}
+      <div className="-mx-4 -my-4 md:hidden">
+        <div className="px-4 pt-4">
+          <MSummary
+            items={[
+              { label: "Pedidos", value: filtered.length },
+              { label: "A pagar", value: money(totalAPagar) },
+              { label: "Crédito", value: money(creditBalance) },
+            ]}
+          />
+
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => router.push("/pedido")}
+              className="h-12 rounded-xl bg-gradient-to-b from-cyan-600 to-cyan-700 text-[16px] font-bold text-white shadow-[0_8px_20px_rgba(8,145,178,0.25)]">
+              + Novo pedido
+            </button>
+            <button type="button" onClick={refresh} disabled={working || loading || !storeId}
+              className="flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-[16px] font-semibold text-slate-700 disabled:opacity-50">
+              <MIconRefresh />
+              {working ? "Atualizando..." : "Atualizar"}
+            </button>
+          </div>
+
+          <div className="mt-4">
+            <MSearchBar
+              value={q}
+              onChange={setQ}
+              placeholder="Buscar pelo código do pedido"
+              onFilter={() => setMFilterOpen(true)}
+              filtersOn={mFiltersOn}
+            />
+          </div>
+
+          <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {[
+              { value: "all", label: "Todos" },
+              { value: "RECEBIDO", label: "Recebidos" },
+              { value: "EM_SEPARACAO", label: "Em separação" },
+              { value: "SAIU_PARA_ENTREGA", label: "Em rota" },
+              { value: "ENTREGUE", label: "Entregues" },
+            ].map((o) => (
+              <span key={o.value} className="shrink-0">
+                <MChip active={logFilter === o.value} onClick={() => setLogFilter(o.value)}>{o.label}</MChip>
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className={["min-h-[50vh] bg-slate-50 px-4 pt-5", mSelecting ? "pb-28" : "pb-6"].join(" ")}>
+          {msg ? (
+            <div className="mb-4 whitespace-pre-wrap rounded-2xl border border-red-200 bg-red-50 p-4 text-[15px] text-red-700">{msg}</div>
+          ) : null}
+
+          <div className="mb-4 flex items-center justify-between">
+            <div className="text-[17px] font-bold text-slate-900">
+              {filtered.length} {filtered.length === 1 ? "pedido" : "pedidos"}
+            </div>
+            {filtered.length > 0 ? (
+              <button type="button"
+                onClick={() => { if (mSelecting) { setMSelecting(false); setSelectedIds(new Set()); } else { setMSelecting(true); } }}
+                className="text-[16px] font-medium text-cyan-700">
+                {mSelecting ? "Cancelar" : "Baixar XML"}
+              </button>
+            ) : null}
+          </div>
+
+          {loading ? (
+            <div className="py-10 text-center text-slate-500">Carregando…</div>
+          ) : filtered.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-10 text-center text-slate-500">
+              Nenhum pedido encontrado{mFiltersOn || q ? " com esses filtros" : ""}.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filtered.map((o) => {
+                const overdue = isOrderOverdue(o);
+                const isSel = selectedIds.has(o.id);
+                const late = !!o.delivery_forecast && o.logistic_status !== "ENTREGUE" && o.delivery_forecast < todayYMD();
+                return (
+                  <div key={o.id} role="button" tabIndex={0}
+                    onClick={() => (mSelecting ? toggleSelectOrder(o.id) : router.push("/pedidos/" + o.id))}
+                    className={[mCardClass, "transition active:scale-[0.995]", isSel ? "!border-cyan-500 ring-2 ring-cyan-100" : ""].join(" ")}>
+                    <div className="flex items-start gap-3 px-1">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[19px] font-extrabold tracking-[-0.01em] text-slate-900">Pedido {shortCode(o.id)}</div>
+                        <div className="mt-1 text-[15px] text-slate-500">{mShortDate(o.created_at)}</div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="text-[19px] font-bold text-slate-900">{money(Number(o.amount_due ?? 0))}</div>
+                        {Number(o.credit_applied ?? 0) > 0 ? (
+                          <div className="text-[12px] text-slate-500">crédito {money(Number(o.credit_applied))}</div>
+                        ) : null}
+                      </div>
+                      {mSelecting ? (
+                        <span className={["mt-1 grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 text-white", isSel ? "border-cyan-600 bg-cyan-600" : "border-slate-300"].join(" ")}>
+                          {isSel ? "✓" : ""}
+                        </span>
+                      ) : (
+                        <button type="button" title="Mais opções"
+                          onClick={(e) => { e.stopPropagation(); setMActionOrder(o); }}
+                          className="-mr-1 -mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-700 active:bg-slate-100">
+                          <MIconDots />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap gap-2 px-1">
+                      <MPill tone={mLogTone(o.logistic_status)}>{logisticLabel(o.logistic_status) === "—" ? "Aguardando" : logisticLabel(o.logistic_status)}</MPill>
+                      {o.is_paid ? (
+                        <MPill tone="green">Pago</MPill>
+                      ) : overdue ? (
+                        <MPill tone="red">Vencido</MPill>
+                      ) : o.due_date ? (
+                        <MPill tone="yellow">Vence {fmtDateOnly(o.due_date)}</MPill>
+                      ) : null}
+                      {o.status !== "approved" ? <MPill tone={o.status === "rejected" ? "red" : "slate"}>{mStatusLabel(o.status)}</MPill> : null}
+                      {o.edited_by_admin ? <MPill tone="violet">Editado</MPill> : null}
+                    </div>
+
+                    <div className="mt-3 flex items-center gap-3 px-1 text-[16px] text-slate-800">
+                      <span className="text-slate-700">{o.delivery_mode === "FRETE" ? <MIconTruck /> : <MIconBag />}</span>
+                      <span className="min-w-0">
+                        {o.delivery_mode === "FRETE" ? "Entrega" : "Retirada"}
+                        {o.delivery_mode === "FRETE" && Number(o.freight_fee) > 0 ? <span className="text-slate-500"> · frete {money(Number(o.freight_fee))}</span> : null}
+                        {o.delivery_forecast ? (
+                          <span className={late ? "text-red-600" : "text-slate-500"}> · previsão {fmtDateOnly(o.delivery_forecast)}</span>
+                        ) : null}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {!loading && filtered.length > 0 && !mSelecting ? (
+            <div className="mt-5 text-center text-[14px] text-slate-500">Toque no pedido para ver os detalhes</div>
+          ) : null}
+        </div>
+
+        {mSelecting ? (
+          <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-20 px-4 pb-3">
+            <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+              <button type="button" onClick={toggleSelectAllFiltered}
+                className="h-11 rounded-xl border border-slate-200 px-3 text-[14px] font-semibold text-slate-700">
+                {filtered.length > 0 && filtered.every((o) => selectedIds.has(o.id)) ? "Desmarcar" : "Todos"}
+              </button>
+              <div className="min-w-0 flex-1 text-center text-[14px] font-semibold text-slate-700">
+                {selectedIds.size} {selectedIds.size === 1 ? "selecionado" : "selecionados"}
+              </div>
+              <button type="button" onClick={downloadSelectedXmlZip} disabled={downloadingZip || selectedIds.size === 0}
+                className="h-11 rounded-xl bg-cyan-600 px-4 text-[14px] font-semibold text-white disabled:opacity-40">
+                {downloadingZip ? "Gerando..." : "Baixar .zip"}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        <MSheet open={mFilterOpen} onClose={() => setMFilterOpen(false)} title="Filtros">
+          <MSectionLabel first>Situação do pedido</MSectionLabel>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {[
+              { value: "all", label: "Todos" },
+              { value: "submitted", label: "Enviado" },
+              { value: "approved", label: "Aprovado" },
+              { value: "rejected", label: "Rejeitado" },
+              { value: "draft", label: "Rascunho" },
+            ].map((o) => (
+              <MChip key={o.value} active={statusFilter === o.value} onClick={() => setStatusFilter(o.value)}>{o.label}</MChip>
+            ))}
+          </div>
+
+          <MSectionLabel>Pagamento</MSectionLabel>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {[
+              { value: "all", label: "Todos" },
+              { value: "paid", label: "Pagos" },
+              { value: "unpaid", label: "Não pagos" },
+            ].map((o) => (
+              <MChip key={o.value} active={paidFilter === o.value} onClick={() => setPaidFilter(o.value)}>{o.label}</MChip>
+            ))}
+          </div>
+
+          <MSectionLabel>Vencimento</MSectionLabel>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {[
+              { value: "all", label: "Todos" },
+              { value: "overdue", label: "Vencidos" },
+              { value: "not_overdue", label: "Não vencidos" },
+              { value: "with_due", label: "Com vencimento" },
+              { value: "without_due", label: "Sem vencimento" },
+            ].map((o) => (
+              <MChip key={o.value} active={dueFilter === o.value} onClick={() => setDueFilter(o.value)}>{o.label}</MChip>
+            ))}
+          </div>
+
+          <MSectionLabel>Período (criação)</MSectionLabel>
+          <div className="mt-2 grid grid-cols-2 gap-3">
+            <label className="block">
+              <span className="mb-1 block text-[13px] text-slate-500">De</span>
+              <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)}
+                className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-slate-900 outline-none focus:border-cyan-500" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[13px] text-slate-500">Até</span>
+              <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)}
+                className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-slate-900 outline-none focus:border-cyan-500" />
+            </label>
+          </div>
+
+          <div className="mt-6 grid grid-cols-2 gap-3">
+            <button type="button"
+              onClick={() => { setQ(""); setStatusFilter("all"); setLogFilter("all"); setPaidFilter("all"); setDueFilter("all"); setDateFrom(""); setDateTo(""); }}
+              className="h-12 rounded-xl border border-slate-200 font-semibold text-slate-700">
+              Limpar
+            </button>
+            <button type="button" onClick={() => setMFilterOpen(false)} className="h-12 rounded-xl bg-cyan-600 font-semibold text-white">
+              Ver {filtered.length} {filtered.length === 1 ? "pedido" : "pedidos"}
+            </button>
+          </div>
+        </MSheet>
+
+        <MSheet open={!!mActionOrder} onClose={() => setMActionOrder(null)} title={mActionOrder ? "Pedido " + shortCode(mActionOrder.id) : ""}>
+          {mActionOrder ? (
+            <div className="-mx-2">
+              <MSheetButton onClick={() => { const id = mActionOrder.id; setMActionOrder(null); router.push("/pedidos/" + id); }}>Abrir pedido</MSheetButton>
+              <MSheetButton disabled={generatingXmlIds.has(mActionOrder.id)}
+                onClick={() => { const o = mActionOrder; setMActionOrder(null); generateOrderXml(o); }}>
+                {generatingXmlIds.has(mActionOrder.id) ? "Gerando XML..." : "Baixar XML do pedido"}
+              </MSheetButton>
+            </div>
+          ) : null}
+        </MSheet>
+      </div>
+
+      {/* ===== Computador (layout original) ===== */}
+      <div className="hidden space-y-4 md:block md:space-y-6">
         <PageHeader
           title="Histórico de pedidos"
           subtitle="Clique em um pedido para ver os detalhes."

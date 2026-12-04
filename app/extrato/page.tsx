@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import PortalShell from "@/app/components/PortalShell";
 import { Card, Input, StatCard, Table, Badge } from "@/app/components/ui";
+import { MIconRefresh, mCardClass } from "@/app/components/mobileUi";
 
 type LedgerRow = {
   id: number;
@@ -276,7 +277,90 @@ export default function ExtratoFranqueadoPage() {
       title="Extrato de crédito"
       subtitle={`Loja: ${storeName} · Saldo atual: ${money(balance)}`}
     >
-      <div className="space-y-6">
+      <>
+      {/* ===== Celular (layout de app) ===== */}
+      <div className="-mx-4 -my-4 md:hidden">
+        <div className="px-4 pt-4">
+          {msg ? (
+            <div className="mb-4 whitespace-pre-wrap rounded-2xl border border-red-200 bg-red-50 p-4 text-[15px] text-red-700">{msg}</div>
+          ) : null}
+
+          <div className="rounded-[22px] bg-gradient-to-br from-cyan-600 to-cyan-800 p-5 text-white shadow-[0_10px_30px_rgba(8,145,178,0.30)]">
+            <div className="text-[14px] font-medium text-cyan-100">Saldo de crédito · {storeName}</div>
+            <div className="mt-1 text-[32px] font-extrabold leading-tight tracking-[-0.02em]">{money(balance)}</div>
+            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/20 pt-3">
+              <div className="min-w-0">
+                <div className="text-[12px] text-cyan-100">Entradas</div>
+                <div className="truncate text-[16px] font-bold">{money(resumo.entradas)}</div>
+              </div>
+              <div className="min-w-0">
+                <div className="text-[12px] text-cyan-100">Saídas</div>
+                <div className="truncate text-[16px] font-bold">- {money(resumo.saidas)}</div>
+              </div>
+              <div className="min-w-0">
+                <div className="text-[12px] text-cyan-100">Líquido</div>
+                <div className="truncate text-[16px] font-bold">{money(resumo.net)}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-[1fr_1fr_auto] items-end gap-2 pb-4">
+            <label className="block min-w-0">
+              <span className="mb-1 block text-[13px] text-slate-500">De</span>
+              <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)}
+                className="h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-2 text-[15px] text-slate-900 outline-none focus:border-cyan-500" />
+            </label>
+            <label className="block min-w-0">
+              <span className="mb-1 block text-[13px] text-slate-500">Até</span>
+              <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)}
+                className="h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-2 text-[15px] text-slate-900 outline-none focus:border-cyan-500" />
+            </label>
+            <button type="button" onClick={() => storeId && loadLedger(storeId)} disabled={!storeId}
+              className="h-12 rounded-xl bg-cyan-600 px-4 font-semibold text-white disabled:opacity-50">
+              Filtrar
+            </button>
+          </div>
+        </div>
+
+        <div className="min-h-[50vh] bg-slate-50 px-4 pb-6 pt-4">
+          <div className="flex items-center justify-between px-1 pb-3">
+            <div className="text-[17px] font-bold text-slate-900">Lançamentos</div>
+            <button type="button" onClick={onReload} disabled={!storeId} aria-label="Atualizar"
+              className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-cyan-700 disabled:opacity-50">
+              <MIconRefresh />
+            </button>
+          </div>
+
+          {rows.length === 0 ? (
+            <div className={mCardClass + " text-center text-[15px] text-slate-500"}>Nenhum lançamento encontrado.</div>
+          ) : (
+            <div className={mCardClass + " divide-y divide-slate-100 !py-1"}>
+              {rows.map((r) => {
+                const amt = Number(r.amount ?? 0) || 0;
+                const isCredit = amt >= 0;
+                return (
+                  <div key={r.id} className="flex items-start gap-3 py-3">
+                    <div className={["mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full text-[18px] font-bold", isCredit ? "bg-green-50 text-green-700" : "bg-red-50 text-red-600"].join(" ")}>
+                      {isCredit ? "+" : "−"}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[15px] font-semibold text-slate-900">{isCredit ? "Crédito" : "Débito/Ajuste"}</div>
+                      {r.note ? <div className="break-words text-[14px] text-slate-600">{r.note}</div> : null}
+                      <div className="text-[13px] text-slate-400">{fmtBR(r.created_at)}</div>
+                    </div>
+                    <div className={["shrink-0 text-[16px] font-bold", isCredit ? "text-green-700" : "text-red-600"].join(" ")}>
+                      {isCredit ? money(amt) : `- ${money(Math.abs(amt))}`}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ===== Computador (layout original) ===== */}
+      <div className="hidden space-y-6 md:block">
         {msg ? (
           <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
             {msg}
@@ -346,6 +430,7 @@ export default function ExtratoFranqueadoPage() {
           </div>
         </div>
       </div>
+      </>
     </PortalShell>
   );
 }

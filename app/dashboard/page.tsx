@@ -13,6 +13,22 @@ import {
   Table,
   Badge,
 } from "@/app/components/ui";
+import { MPill, MIconRefresh, mCardClass, type MTone } from "@/app/components/mobileUi";
+
+function mStatusTone(status: string): MTone {
+  const t = statusTone(status);
+  return t === "neutral" ? "slate" : t;
+}
+
+function mStatusLabel(status: string) {
+  const s = String(status || "").toLowerCase();
+  if (s === "approved") return "Aprovado";
+  if (s === "rejected") return "Recusado";
+  if (s === "submitted") return "Enviado";
+  if (s === "draft") return "Rascunho";
+  if (s === "cancelled" || s === "canceled") return "Cancelado";
+  return status || "-";
+}
 
 type ProfileRow = {
   id: string;
@@ -533,7 +549,173 @@ export default function DashboardFranqueadoPage() {
       title="Dashboard"
       subtitle="Visão analítica das compras e pedidos da sua unidade"
     >
-      <div className="space-y-6">
+      <>
+      {/* ===== Celular (layout de app) ===== */}
+      <div className="-mx-4 -my-4 md:hidden">
+        <div className="px-4 pt-4">
+          <div className="flex gap-2">
+            <select value={monthYM} onChange={(e) => setMonthYM(e.target.value)}
+              className="h-12 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 font-semibold text-slate-900 outline-none focus:border-cyan-500">
+              {monthOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            <button type="button" onClick={refresh} disabled={loading} aria-label="Atualizar"
+              className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-cyan-700 disabled:opacity-50">
+              <span className={loading ? "animate-spin" : ""}><MIconRefresh /></span>
+            </button>
+          </div>
+
+          {msg ? (
+            <div className="mt-4 whitespace-pre-wrap rounded-2xl border border-red-200 bg-red-50 p-4 text-[15px] text-red-700">{msg}</div>
+          ) : null}
+
+          <div className="mt-4 rounded-[22px] bg-gradient-to-br from-cyan-600 to-cyan-800 p-5 text-white shadow-[0_10px_30px_rgba(8,145,178,0.30)]">
+            <div className="text-[14px] font-medium text-cyan-100">Compras em {formatYMLabel(monthYM)}</div>
+            <div className="mt-1 text-[32px] font-extrabold leading-tight tracking-[-0.02em]">{money(kpis.totalMes)}</div>
+            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/20 pt-3">
+              <div>
+                <div className="text-[12px] text-cyan-100">Pedidos</div>
+                <div className="text-[18px] font-bold">{integer(kpis.pedidosMes)}</div>
+              </div>
+              <div>
+                <div className="text-[12px] text-cyan-100">Ticket médio</div>
+                <div className="truncate text-[18px] font-bold">{money(kpis.ticketMedio)}</div>
+              </div>
+              <div>
+                <div className="text-[12px] text-cyan-100">Em aberto</div>
+                <div className="truncate text-[18px] font-bold">{money(kpis.emAberto)}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-3 gap-2 pb-4">
+            {[
+              { label: "Novo pedido", href: "/pedido", main: true, icon: <path d="M12 5v14M5 12h14" /> },
+              { label: "Meus pedidos", href: "/pedidos", main: false, icon: <><path d="M5 4h14v16H5z" /><path d="M9 9h6M9 13h6M9 17h4" /></> },
+              { label: "Financeiro", href: "/financeiro", main: false, icon: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></> },
+            ].map((a) => (
+              <button key={a.href} type="button" onClick={() => router.push(a.href)}
+                className={[
+                  "flex flex-col items-center gap-1.5 rounded-2xl py-3 text-[14px] font-semibold",
+                  a.main ? "bg-cyan-50 text-cyan-800" : "border border-slate-200 bg-white text-slate-700",
+                ].join(" ")}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6">{a.icon}</svg>
+                {a.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="min-h-[40vh] space-y-4 bg-slate-50 px-4 pb-6 pt-5">
+          {/* semanas */}
+          <div className={mCardClass}>
+            <div className="flex items-start justify-between gap-3 px-1">
+              <div>
+                <div className="text-[17px] font-bold text-slate-900">Compras por semana</div>
+                <div className="text-[13px] text-slate-500">Últimas 8 semanas</div>
+              </div>
+              {weeklySummary.length >= 2 ? (
+                <MPill tone={variationTone(weeklyTrend.value) === "green" ? "green" : variationTone(weeklyTrend.value) === "red" ? "red" : "slate"}>
+                  {variationLabel(weeklyTrend.value)}
+                </MPill>
+              ) : null}
+            </div>
+            <div className="mt-4 px-1">
+              {weeklySummary.length === 0 ? (
+                <div className="text-[15px] text-slate-500">Sem dados semanais ainda.</div>
+              ) : (
+                <div className="space-y-3">
+                  {weeklySummary.map((d) => {
+                    const max = Math.max(...weeklySummary.map((w) => w.total_value), 1);
+                    const width = Math.max(6, (d.total_value / max) * 100);
+                    return (
+                      <div key={d.week_ref}>
+                        <div className="flex items-center justify-between text-[14px]">
+                          <span className="text-slate-600">Semana {formatWeekShort(d.week_ref)} · {integer(d.orders_count)} ped.</span>
+                          <span className="font-bold text-slate-900">{money(d.total_value)}</span>
+                        </div>
+                        <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-slate-100">
+                          <div className="h-full rounded-full bg-cyan-600" style={{ width: width + "%" }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* status */}
+          <div className={mCardClass}>
+            <div className="px-1 text-[17px] font-bold text-slate-900">Pedidos do mês por etapa</div>
+            <div className="mt-3 px-1">
+              {statusMonthly.length === 0 ? (
+                <div className="text-[15px] text-slate-500">Sem pedidos neste mês.</div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {statusMonthly
+                    .slice()
+                    .sort((a, b) => (Number(b.orders_count) || 0) - (Number(a.orders_count) || 0))
+                    .map((r) => (
+                      <div key={r.status} className="flex items-center justify-between gap-3 py-2.5">
+                        <MPill tone={mStatusTone(r.status)}>{mStatusLabel(r.status)}</MPill>
+                        <div className="text-right">
+                          <div className="text-[15px] font-bold text-slate-900">{integer(Number(r.orders_count || 0))} {Number(r.orders_count) === 1 ? "pedido" : "pedidos"}</div>
+                          <div className="text-[13px] text-slate-500">{money(Number(r.total_value || 0))}</div>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* top itens */}
+          <div className={mCardClass}>
+            <div className="flex items-start justify-between gap-3 px-1">
+              <div>
+                <div className="text-[17px] font-bold text-slate-900">Itens mais comprados</div>
+                <div className="text-[13px] text-slate-500">
+                  {integer(topItems.length)} itens no mês · top 5 ={" "}
+                  {pct(top5Items.reduce((acc, r) => acc + (Number(r.total_value) || 0), 0), topItemsValue).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%
+                </div>
+              </div>
+            </div>
+            <div className="mt-3 px-1">
+              {loading ? (
+                <div className="text-[15px] text-slate-500">Carregando…</div>
+              ) : topItems.length === 0 ? (
+                <div className="text-[15px] text-slate-500">Nenhum item neste mês.</div>
+              ) : (
+                <div className="space-y-3.5">
+                  {topItems.slice(0, 10).map((item, i) => {
+                    const share = pct(Number(item.total_value || 0), topItemsValue);
+                    return (
+                      <div key={item.product_id}>
+                        <div className="flex items-start gap-3">
+                          <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-100 text-[13px] font-bold text-slate-600">{i + 1}</div>
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-[15px] font-semibold text-slate-900">{item.product_name ?? "-"}</div>
+                            <div className="text-[13px] text-slate-500">
+                              {integer(Number(item.total_qty || 0))} {item.unit ?? ""} · {integer(Number(item.orders_count || 0))} ped.
+                            </div>
+                          </div>
+                          <div className="shrink-0 text-[15px] font-bold text-slate-900">{money(Number(item.total_value || 0))}</div>
+                        </div>
+                        <div className="ml-10 mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                          <div className="h-full rounded-full bg-cyan-600" style={{ width: Math.max(share, 3) + "%" }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ===== Computador (layout original) ===== */}
+      <div className="hidden space-y-6 md:block">
         <PageHeader
           title="Dashboard"
           subtitle="Acompanhe compras, mix de itens, pedidos e evolução semanal."
@@ -787,6 +969,7 @@ export default function DashboardFranqueadoPage() {
           )}
         </Card>
       </div>
+      </>
     </PortalShell>
   );
 }
