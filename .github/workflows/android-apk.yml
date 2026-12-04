@@ -25,12 +25,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
       - run: npm ci
       - run: npx cap sync android
       - name: Compilar APK
         working-directory: mobile/android
         run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           chmod +x gradlew
           if ! ./gradlew assembleDebug --no-daemon > build.log 2>&1; then
             # mostra o erro como anotacao (visivel no resumo da execucao)
