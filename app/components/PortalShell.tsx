@@ -351,6 +351,9 @@ export default function PortalShell({
 
   const pageTitle = (isAdminMode ? pageTitleFor(pathname) : null) ?? title;
 
+  // telas já redesenhadas para o computador: sem a moldura branca em volta do conteúdo
+  const bareDesktop = pathname === "/adm/financeiro";
+
   const bottomTabs: { label: string; href: string; icon: TabIconName }[] = isAdminMode
     ? [
         ...(adminPermissions.can_dashboard ? [{ label: "Início", href: "/adm/dashboard", icon: "home" as const }] : []),
@@ -379,7 +382,7 @@ export default function PortalShell({
 
       <aside
         className={[
-          "fixed inset-y-0 left-0 z-50 w-80 max-w-[88vw] border-r border-slate-200 bg-white transition-transform duration-200",
+          "fixed inset-y-0 left-0 z-50 w-80 max-w-[88vw] border-r border-slate-200 bg-white transition-transform duration-200 lg:z-30 lg:w-64 lg:translate-x-0 lg:pointer-events-auto",
           menuOpen ? "translate-x-0 pointer-events-auto" : "-translate-x-full pointer-events-none",
         ].join(" ")}
         aria-hidden={!menuOpen}
@@ -387,9 +390,11 @@ export default function PortalShell({
         <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain px-4 py-5 [-webkit-overflow-scrolling:touch] touch-pan-y">
           <div className="flex items-center justify-between">
             <BrandMark isAdmin={isAdminMode} />
-            <TopButton onClick={() => setMenuOpen(false)} title="Fechar">
-              <CloseIcon />
-            </TopButton>
+            <div className="lg:hidden">
+              <TopButton onClick={() => setMenuOpen(false)} title="Fechar">
+                <CloseIcon />
+              </TopButton>
+            </div>
           </div>
 
           <div className="mt-6 shrink-0">
@@ -416,7 +421,7 @@ export default function PortalShell({
         </div>
       </aside>
 
-      <div className="min-h-screen">
+      <div className="min-h-screen lg:pl-64">
         <header className={`${ownMobileChrome ? "hidden md:block " : ""}sticky top-0 z-30 border-b border-transparent bg-white/95 backdrop-blur md:border-slate-200 md:bg-white/85`}>
           <div className="flex items-center justify-between gap-3 px-4 py-3 md:px-8 md:py-4">
             <div className="flex min-w-0 items-center gap-3">
@@ -429,7 +434,7 @@ export default function PortalShell({
               >
                 <MenuIcon />
               </button>
-              <div className="hidden md:block">
+              <div className="hidden md:block lg:hidden">
                 <TopButton onClick={() => setMenuOpen(true)} title="Abrir menu">
                   <MenuIcon />
                 </TopButton>
@@ -442,7 +447,14 @@ export default function PortalShell({
                 <span className="truncate text-[24px] font-bold tracking-[-0.03em] text-slate-900">{pageTitle}</span>
               </div>
 
-              <div className="hidden min-w-0 md:block">
+              {/* computador (tela larga): caminho da página */}
+              <div className="hidden min-w-0 items-center gap-2 text-[15px] lg:flex">
+                <span className="text-slate-500">{isAdminMode ? "Gestão" : "Portal"}</span>
+                <span className="text-slate-300">/</span>
+                <span className="truncate font-semibold text-slate-900">{pageTitle}</span>
+              </div>
+
+              <div className="hidden min-w-0 md:block lg:hidden">
                 <div className="truncate text-[26px] font-semibold tracking-[-0.04em] text-slate-900">
                   {title}
                 </div>
@@ -453,7 +465,7 @@ export default function PortalShell({
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="hidden xl:flex items-center gap-3">
+              <div className="hidden items-center gap-3 xl:flex lg:!hidden">
                 <div className="rounded-[20px] border border-slate-200 bg-white px-4 py-3 shadow-[0_6px_18px_rgba(15,23,42,0.05)]">
                   <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Usuário</div>
                   <div className="mt-1 max-w-[220px] truncate text-sm font-semibold text-slate-900">
@@ -533,8 +545,8 @@ export default function PortalShell({
         </header>
 
         <main className="pb-[calc(84px+env(safe-area-inset-bottom))] md:px-8 md:py-8">
-          <div className="bg-white md:overflow-hidden md:rounded-[30px] md:border md:border-slate-200 md:shadow-sm">
-            <div className="px-4 py-4 md:p-6">{children}</div>
+          <div className={bareDesktop ? "bg-white md:bg-transparent" : "bg-white md:overflow-hidden md:rounded-[30px] md:border md:border-slate-200 md:shadow-sm"}>
+            <div className={bareDesktop ? "px-4 py-4 md:p-0" : "px-4 py-4 md:p-6"}>{children}</div>
           </div>
         </main>
       </div>

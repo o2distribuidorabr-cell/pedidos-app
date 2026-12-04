@@ -755,6 +755,10 @@ export default function AdmFinanceiroPage() {
   const [mSettingsOpen, setMSettingsOpen] = useState(false);
   const [mStoresOpen, setMStoresOpen] = useState(false);
   const [mResumoOpen, setMResumoOpen] = useState(false);
+  // só visual (computador): tabela detalhada antiga, menu "⋯" da linha e aplicar após trocar de aba
+  const [dDetailed, setDDetailed] = useState(false);
+  const [dMenuId, setDMenuId] = useState<string | null>(null);
+  const [dApplyTick, setDApplyTick] = useState(0);
 
   async function updateDueDate(orderId: string, date: string) {
     if (rows.some((r) => r.id === orderId && r.parcelas)) {
@@ -1077,6 +1081,11 @@ export default function AdmFinanceiroPage() {
     setLoading(false);
   }
 
+  useEffect(() => {
+    if (dApplyTick > 0) onApply();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dApplyTick]);
+
   const [calcAplicado, setCalcAplicado] = useState<CalcParams>({ aplicar: false, multaPct: 0, jurosDiaPct: 0 });
   const rowsParcelas = useMemo(() => expandParcelas(rows, calcAplicado), [rows, calcAplicado]);
 
@@ -1119,22 +1128,16 @@ export default function AdmFinanceiroPage() {
 
   return (
     <>
-    {/* ===================== LAYOUT DE APP (celular e computador) ===================== */}
-    <div className="-mx-4 -my-4 md:-m-6">
-      <div className="px-4 pt-4 md:px-8 md:pt-7">
-        <div className="mb-5 hidden md:block">
-          <div className="text-[26px] font-extrabold tracking-[-0.02em] text-slate-900">Financeiro</div>
-          <div className="text-[15px] text-slate-500">Cobranças, pagamentos, vencimentos e crédito das lojas.</div>
-        </div>
+    {/* ===================== CELULAR ===================== */}
+    <div className="-mx-4 -my-4 md:hidden">
+      <div className="px-4 pt-4">
         {msg ? <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[15px] text-red-700">{msg}</div> : null}
 
         {/* resumo */}
-        <div className="rounded-2xl bg-slate-100/70 p-4 md:flex md:items-center md:gap-8 md:px-7 md:py-6">
-          <div className="md:min-w-[260px]">
+        <div className="rounded-2xl bg-slate-100/70 p-4">
           <div className="text-[14px] text-slate-600">Em aberto</div>
           <div className="mt-1 text-[30px] font-bold leading-none tracking-[-0.02em] text-slate-900">{money(resumo.totalAberto)}</div>
-          </div>
-          <div className="mt-4 grid grid-cols-2 border-t border-slate-200 pt-3 md:mt-0 md:flex-1 md:grid-cols-3 md:border-l md:border-t-0 md:pl-8 md:pt-0">
+          <div className="mt-4 grid grid-cols-2 border-t border-slate-200 pt-3">
             <div className="pr-3">
               <div className="text-[14px] text-slate-600">Vencidos</div>
               <div className={["mt-0.5 text-[24px] font-bold leading-tight", resumo.qtdVencidos ? "text-red-600" : "text-slate-900"].join(" ")}>{resumo.qtdVencidos}</div>
@@ -1145,17 +1148,11 @@ export default function AdmFinanceiroPage() {
               <div className={["mt-0.5 text-[24px] font-bold leading-tight", resumo.qtdAVencer ? "text-amber-600" : "text-slate-900"].join(" ")}>{resumo.qtdAVencer}</div>
               <div className="text-[13px] text-slate-500">{money(resumo.valorAVencer)}</div>
             </div>
-            <div className="hidden border-l border-slate-200 pl-4 md:block">
-              <div className="text-[14px] text-slate-600">Pago no filtro</div>
-              <div className="mt-0.5 text-[24px] font-bold leading-tight text-emerald-700">{money(resumo.totalPago)}</div>
-              <div className="text-[13px] text-slate-500">Total {money(resumo.totalTotal)}</div>
-            </div>
           </div>
         </div>
 
-        <div className="md:mt-5 md:flex md:items-center md:gap-3">
         {/* busca + filtros */}
-        <form className="mt-5 flex gap-3 md:mt-0 md:flex-1" onSubmit={(e) => { e.preventDefault(); onApply(); }}>
+        <form className="mt-5 flex gap-3" onSubmit={(e) => { e.preventDefault(); onApply(); }}>
           <label className="flex h-[52px] flex-1 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 text-slate-500 focus-within:border-cyan-500">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" className="h-6 w-6 shrink-0"><circle cx="11" cy="11" r="7" /><path d="M20.5 20.5l-4.5-4.5" /></svg>
             <input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Buscar pedido ou loja" enterKeyHint="search"
@@ -1169,16 +1166,13 @@ export default function AdmFinanceiroPage() {
         </form>
 
         {/* ações */}
-        <div className="mt-3 grid grid-cols-3 gap-2 md:mt-0 md:flex">
+        <div className="mt-3 grid grid-cols-3 gap-2">
           <button type="button" onClick={() => setShowRelatorio(true)} disabled={loading || rows.length === 0}
-            className="h-11 rounded-xl bg-slate-900 text-[14px] font-semibold text-white hover:bg-slate-700 disabled:opacity-40 md:h-[52px] md:px-5">Relatório</button>
+            className="h-11 rounded-xl bg-slate-900 text-[14px] font-semibold text-white disabled:opacity-40">Relatório</button>
           <button type="button" onClick={() => setMSettingsOpen(true)}
-            className="h-11 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 hover:bg-slate-50 md:h-[52px] md:px-5">Cobrança</button>
-          <button type="button" onClick={() => router.push("/adm/pedidos")}
-            className="hidden rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 hover:bg-slate-50 md:block md:h-[52px] md:px-5">Pedidos</button>
+            className="h-11 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700">Cobrança</button>
           <button type="button" onClick={onApply} disabled={loading}
-            className="h-11 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 md:h-[52px] md:px-5">{loading ? "..." : "Recarregar"}</button>
-        </div>
+            className="h-11 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 disabled:opacity-40">{loading ? "..." : "Recarregar"}</button>
         </div>
 
         {windowActive ? (
@@ -1197,7 +1191,7 @@ export default function AdmFinanceiroPage() {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" className={["h-6 w-6 text-slate-600 transition-transform", mResumoOpen ? "rotate-180" : ""].join(" ")}><path d="M6 9l6 6 6-6" /></svg>
           </button>
           {mResumoOpen ? (
-            <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-3 md:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-3">
               {[
                 ["Mercadoria", money(resumo.totalMercadoria)],
                 ["Frete", money(resumo.totalFrete)],
@@ -1221,31 +1215,334 @@ export default function AdmFinanceiroPage() {
       </div>
 
       {/* lista */}
-      <div className="mt-4 min-h-[40vh] bg-slate-50 px-4 pb-6 pt-5 md:mt-6 md:px-8 md:pb-8">
-        <div className="mb-4 flex items-center justify-between gap-3">
+      <div className="mt-4 min-h-[40vh] bg-slate-50 px-4 pb-6 pt-5">
+        <div className="mb-4 flex items-center justify-between">
           <div className="text-[17px] font-bold text-slate-900">{rows.length} {rows.length === 1 ? "pedido" : "pedidos"}</div>
-          <div className="flex items-center gap-4">
-            {filtrosAtivos ? (
-              <button type="button" onClick={() => setMFilterOpen(true)} className="text-[15px] font-medium text-cyan-700">{filtrosAtivos} filtro(s) ativo(s)</button>
-            ) : null}
-            <button type="button" onClick={() => setViewMode((v) => (v === "compact" ? "full" : "compact"))}
-              className="hidden h-10 rounded-xl border border-slate-200 bg-white px-4 text-[14px] font-semibold text-slate-700 hover:bg-slate-50 md:block">{viewMode === "compact" ? "Ver completo" : "Ver compacto"}</button>
-          </div>
+          {filtrosAtivos ? (
+            <button type="button" onClick={() => setMFilterOpen(true)} className="text-[15px] font-medium text-cyan-700">{filtrosAtivos} filtro(s) ativo(s)</button>
+          ) : null}
         </div>
         {loading ? (
           <div className="py-10 text-center text-slate-500">Carregando…</div>
         ) : rows.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-10 text-center text-slate-500">Nenhum dado encontrado com os filtros atuais.</div>
         ) : (
-          <>
           <FinanceTable only="mobile" rows={rows} onRowClick={(id) => router.push(`/adm/pedidos/${id}`)} viewMode={viewMode} page={page} onPageChange={setPage} editingPaymentId={editingPaymentId} setEditingPaymentId={setEditingPaymentId} savingPaymentId={savingPaymentId} updatePaymentMethod={updatePaymentMethod} editingDueDateId={editingDueDateId} setEditingDueDateId={setEditingDueDateId} savingDueDateId={savingDueDateId} updateDueDate={updateDueDate} />
-          <div className="hidden md:block">
-            <FinanceTable only="desktop" rows={rows} onRowClick={(id) => router.push(`/adm/pedidos/${id}`)} viewMode={viewMode} page={page} onPageChange={setPage} editingPaymentId={editingPaymentId} setEditingPaymentId={setEditingPaymentId} savingPaymentId={savingPaymentId} updatePaymentMethod={updatePaymentMethod} editingDueDateId={editingDueDateId} setEditingDueDateId={setEditingDueDateId} savingDueDateId={savingDueDateId} updateDueDate={updateDueDate} />
-          </div>
-          </>
         )}
       </div>
 
+    </div>
+
+    {/* ===================== COMPUTADOR (layout novo) ===================== */}
+    <div className="hidden md:block">
+      {/* título + ações */}
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-[34px] font-extrabold leading-tight tracking-[-0.03em] text-slate-900">Financeiro</h1>
+          <div className="text-[16px] text-slate-500">Acompanhe recebimentos e cobranças das lojas</div>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          <button type="button" onClick={onApply} disabled={loading} title="Recarregar"
+            className="grid h-12 w-12 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={["h-5 w-5", loading ? "animate-spin" : ""].join(" ")}><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
+          </button>
+          <button type="button" onClick={() => setMSettingsOpen(true)}
+            className="flex h-12 items-center gap-2 rounded-xl border-2 border-cyan-600 bg-white px-5 text-[16px] font-semibold text-cyan-700 hover:bg-cyan-50">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+            Cobrança
+          </button>
+          <button type="button" onClick={() => setShowRelatorio(true)} disabled={loading || rows.length === 0}
+            className="flex h-12 items-center gap-2 rounded-xl bg-cyan-600 px-5 text-[16px] font-semibold text-white shadow-[0_8px_20px_rgba(8,145,178,0.25)] hover:bg-cyan-700 disabled:opacity-40">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M12 4v11" /><path d="M7 10l5 5 5-5" /><path d="M4 20h16" /></svg>
+            Relatório
+          </button>
+        </div>
+      </div>
+
+      {msg ? <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[15px] text-red-700">{msg}</div> : null}
+
+      {/* indicadores */}
+      <div className="mt-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
+        {[
+          { label: "Total a receber", value: money(resumo.totalAberto), sub: "Em aberto + vencidos", color: "text-slate-900", box: "bg-cyan-50 text-cyan-700",
+            icon: <><rect x="3" y="6" width="18" height="14" rx="3" /><path d="M16 13h2" /><path d="M3 10h18" /></> },
+          { label: "Recebido no filtro", value: money(resumo.totalPago), sub: "Pedidos já pagos", color: "text-emerald-700", box: "bg-emerald-50 text-emerald-600",
+            icon: <path d="M5 12l5 5L20 7" /> },
+          { label: "Em aberto", value: money(Math.max(resumo.totalAberto - resumo.valorVencido, 0)), sub: `${resumo.qtdAVencer} vencem em até 3 dias`, color: "text-cyan-700", box: "bg-sky-50 text-cyan-700",
+            icon: <><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5" /><path d="M10 13h6M10 17h6" /></> },
+          { label: "Vencido", value: money(resumo.valorVencido), sub: `${resumo.qtdVencidos} ${resumo.qtdVencidos === 1 ? "cobrança" : "cobranças"}`, color: "text-red-600", box: "bg-red-50 text-red-600",
+            icon: <><path d="M12 3l10 18H2z" /><path d="M12 10v5" /><path d="M12 18h.01" /></> },
+        ].map((k) => (
+          <div key={k.label} className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white px-4 py-5 shadow-[0_4px_18px_rgba(15,23,42,0.06)]">
+            <div className={["grid h-12 w-12 shrink-0 place-items-center rounded-2xl 2xl:h-14 2xl:w-14", k.box].join(" ")}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7">{k.icon}</svg>
+            </div>
+            <div className="min-w-0">
+              <div className="truncate text-[14px] font-medium text-slate-700">{k.label}</div>
+              <div className={["truncate font-extrabold leading-tight tracking-[-0.02em]", k.value.length > 13 ? "text-[17px] 2xl:text-[22px]" : k.value.length > 10 ? "text-[19px] 2xl:text-[26px]" : "text-[22px] 2xl:text-[26px]", k.color].join(" ")}>{k.value}</div>
+              <div className="truncate text-[13px] text-slate-500">{k.sub}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-2 text-right">
+        <button type="button" onClick={() => setMResumoOpen((v) => !v)} className="text-[14px] font-medium text-cyan-700 hover:underline">
+          {mResumoOpen ? "Esconder resumo completo" : "Ver resumo completo"}
+        </button>
+      </div>
+      {mResumoOpen ? (
+        <div className="mt-2 grid grid-cols-5 gap-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-[0_4px_18px_rgba(15,23,42,0.06)]">
+          {[
+            ["Mercadoria", money(resumo.totalMercadoria)],
+            ["Frete", money(resumo.totalFrete)],
+            ["Total", money(resumo.totalTotal)],
+            ["Crédito abatido", `- ${money(resumo.totalCredito)}`],
+            ["A pagar (exibido)", money(resumo.totalApagar)],
+            ["Pago", money(resumo.totalPago)],
+            ["Em aberto", money(resumo.totalAberto)],
+            ["Qtd. vencidos", String(resumo.qtdVencidos)],
+            ["Qtd. a vencer", String(resumo.qtdAVencer)],
+            ["Valor vencido", money(resumo.valorVencido)],
+          ].map(([l, v]) => (
+            <div key={l} className="rounded-xl bg-slate-50 px-3 py-2.5">
+              <div className="text-[12px] text-slate-500">{l}</div>
+              <div className="mt-0.5 text-[16px] font-bold text-slate-900">{v}</div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {/* abas (atalhos de filtro) */}
+      <div className="mt-4 flex gap-8 border-b border-slate-200">
+        {([
+          ["all", "Todas", () => { setPaidFilter("all"); setDueFilter("all"); }],
+          ["unpaid", "Em aberto", () => { setPaidFilter("unpaid"); setDueFilter("all"); }],
+          ["overdue", "Vencidas", () => { setPaidFilter("unpaid"); setDueFilter("overdue"); }],
+          ["due_soon", "A vencer", () => { setPaidFilter("unpaid"); setDueFilter("due_soon"); }],
+          ["paid", "Pagas", () => { setPaidFilter("paid"); setDueFilter("all"); }],
+        ] as const).map(([key, label, run]) => {
+          const current = paidFilter === "paid" ? "paid" : paidFilter === "unpaid" ? (dueFilter === "overdue" ? "overdue" : dueFilter === "due_soon" ? "due_soon" : dueFilter === "all" ? "unpaid" : "") : (dueFilter === "all" ? "all" : "");
+          const active = current === key;
+          return (
+            <button key={key} type="button" disabled={loading} onClick={() => { run(); setPage(1); setDApplyTick((t) => t + 1); }}
+              className={["-mb-px border-b-[3px] px-1 pb-3 pt-2 text-[17px] transition disabled:opacity-50", active ? "border-cyan-600 font-semibold text-cyan-700" : "border-transparent text-slate-600 hover:text-slate-900"].join(" ")}>
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* filtros + tabela */}
+      <div className="mt-6 rounded-2xl border border-slate-100 bg-white p-5 shadow-[0_4px_18px_rgba(15,23,42,0.06)]">
+        <form className="grid grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_auto_auto] gap-3" onSubmit={(e) => { e.preventDefault(); setPage(1); onApply(); }}>
+          <label className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 text-slate-500 focus-within:border-cyan-500">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5 shrink-0"><circle cx="11" cy="11" r="7" /><path d="M20.5 20.5l-4.5-4.5" /></svg>
+            <input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Buscar loja ou pedido"
+              className="min-w-0 flex-1 bg-transparent text-[16px] text-slate-900 outline-none placeholder:text-slate-400" />
+          </label>
+
+          <div className="relative" ref={popRef}>
+            <button type="button" onClick={() => setStorePopoverOpen((v) => !v)} disabled={loading}
+              className="flex h-12 w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 text-left text-[16px] text-slate-800 hover:bg-slate-50 disabled:opacity-50">
+              <span className="truncate">{storeButtonLabel()}</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5 shrink-0 text-slate-500"><path d="M6 9l6 6 6-6" /></svg>
+            </button>
+            {storePopoverOpen ? (
+              <div className="absolute left-0 z-50 mt-2 w-[360px] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+                <input value={storeSearch} onChange={(e) => setStoreSearch(e.target.value)} placeholder="Buscar loja..."
+                  className="h-11 w-full rounded-xl border border-slate-200 px-3 text-[15px] outline-none focus:border-cyan-500" />
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <button type="button" onClick={clearStores} className="h-9 rounded-lg border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">Todas</button>
+                  <button type="button" onClick={() => selectOnlyVisible(storeFilteredList)} disabled={storeFilteredList.length === 0}
+                    className="h-9 rounded-lg border border-slate-200 text-[14px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">Selecionar filtradas</button>
+                </div>
+                <div className="mt-2 max-h-64 divide-y divide-slate-100 overflow-auto">
+                  {storeFilteredList.length === 0 ? <div className="p-3 text-[14px] text-slate-500">Nenhuma loja encontrada.</div> : storeFilteredList.map((st) => (
+                    <label key={st.id} className="flex cursor-pointer items-center gap-3 px-1 py-2 hover:bg-slate-50">
+                      <input type="checkbox" className="h-4 w-4" checked={storeSelected.includes(st.id)} onChange={() => toggleStore(st.id)} />
+                      <span className="truncate text-[15px] text-slate-900">{st.name ?? st.id}</span>
+                    </label>
+                  ))}
+                </div>
+                <button type="button" onClick={() => { setStorePopoverOpen(false); setPage(1); onApply(); }}
+                  className="mt-3 h-10 w-full rounded-xl bg-cyan-600 text-[15px] font-semibold text-white hover:bg-cyan-700">Aplicar</button>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="flex h-12 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-slate-500">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5 shrink-0"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+            <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} title="Criado de"
+              className="min-w-0 flex-1 bg-transparent text-[14px] text-slate-900 outline-none" />
+            <span className="text-slate-300">–</span>
+            <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} title="Criado até"
+              className="min-w-0 flex-1 bg-transparent text-[14px] text-slate-900 outline-none" />
+          </div>
+
+          <button type="button" onClick={() => setMFilterOpen(true)}
+            className={["relative flex h-12 items-center gap-2 rounded-xl border px-4 text-[15px] font-semibold", filtrosAtivos ? "border-cyan-600 bg-cyan-50 text-cyan-700" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"].join(" ")}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+            Mais filtros{filtrosAtivos ? ` (${filtrosAtivos})` : ""}
+          </button>
+          <button type="submit" disabled={loading}
+            className="h-12 rounded-xl bg-slate-900 px-5 text-[15px] font-semibold text-white hover:bg-slate-700 disabled:opacity-40">
+            {loading ? "Filtrando..." : "Filtrar"}
+          </button>
+        </form>
+
+        <div className="mt-6 flex items-center justify-between gap-3">
+          <div className="text-[19px] font-bold text-slate-900">Cobranças</div>
+          <div className="flex items-center gap-3">
+            {dDetailed ? (
+              <button type="button" onClick={() => setViewMode((v) => (v === "compact" ? "full" : "compact"))} className="text-[14px] font-medium text-cyan-700 hover:underline">
+                {viewMode === "compact" ? "Mostrar todas as colunas" : "Menos colunas"}
+              </button>
+            ) : null}
+            <button type="button" onClick={() => setDDetailed((v) => !v)}
+              className="h-9 rounded-lg border border-slate-200 px-3 text-[14px] font-semibold text-slate-700 hover:bg-slate-50">
+              {dDetailed ? "Tabela simples" : "Tabela detalhada"}
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-3">
+          {loading ? (
+            <div className="py-12 text-center text-slate-500">Carregando…</div>
+          ) : rows.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-200 py-12 text-center text-slate-500">Nenhuma cobrança encontrada com os filtros atuais.</div>
+          ) : dDetailed ? (
+            <FinanceTable only="desktop" rows={rows} onRowClick={(id) => router.push(`/adm/pedidos/${id}`)} viewMode={viewMode} page={page} onPageChange={setPage} editingPaymentId={editingPaymentId} setEditingPaymentId={setEditingPaymentId} savingPaymentId={savingPaymentId} updatePaymentMethod={updatePaymentMethod} editingDueDateId={editingDueDateId} setEditingDueDateId={setEditingDueDateId} savingDueDateId={savingDueDateId} updateDueDate={updateDueDate} />
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[900px] border-collapse text-[15px]">
+                  <thead>
+                    <tr className="bg-slate-50 text-left text-[14px] font-semibold text-slate-700">
+                      <th className="rounded-l-xl px-4 py-3">Loja / Descrição</th>
+                      <th className="px-4 py-3">Referência</th>
+                      <th className="px-4 py-3">Vencimento</th>
+                      <th className="px-4 py-3">Valor</th>
+                      <th className="px-4 py-3">Pagamento</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="rounded-r-xl px-4 py-3">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((r) => {
+                      const st = r.is_paid ? { t: "Pago", c: "bg-green-100 text-green-700" }
+                        : r.is_overdue ? { t: "Vencido", c: "bg-red-100 text-red-600" }
+                        : r.is_due_soon ? { t: "A vencer", c: "bg-amber-100 text-amber-700" }
+                        : { t: "Em aberto", c: "bg-sky-100 text-cyan-700" };
+                      return (
+                        <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50/70">
+                          <td className="px-4 py-3">
+                            <div className="font-bold text-slate-900">{r.store_name}</div>
+                            <div className="text-[14px] text-slate-500">
+                              Pedido de produtos · {r.created_at ? new Date(r.created_at).toLocaleDateString("pt-BR") : "—"} · {logisticLabel(r.logistic_status)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-slate-700">{orderCode(r.id)}</td>
+                          <td className="px-4 py-3">
+                            {editingDueDateId === r.id ? (
+                              <input type="date" autoFocus disabled={savingDueDateId === r.id} defaultValue={r.due_date ?? ""}
+                                onBlur={(e) => { updateDueDate(r.id, e.target.value); }}
+                                className="h-9 rounded-lg border border-cyan-500 bg-white px-2 text-slate-900" />
+                            ) : (
+                              <>
+                                <div className="text-slate-800">{fmtYMDToBR(r.due_date)}</div>
+                                {!r.is_paid && r.encargos > 0 ? <div className="text-[12px] text-red-600">+{money(r.encargos)} encargos ({r.days_late}d)</div> : null}
+                              </>
+                            )}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="font-semibold text-slate-900">{money(r.a_pagar_exib)}</div>
+                            <ParcelasInfo r={r} />
+                          </td>
+                          <td className="px-4 py-3">
+                            {editingPaymentId === r.id ? (
+                              <select autoFocus disabled={savingPaymentId === r.id} defaultValue={r.payment_method ?? ""}
+                                onBlur={() => setEditingPaymentId(null)} onChange={(e) => updatePaymentMethod(r.id, e.target.value)}
+                                className="h-9 rounded-lg border border-cyan-500 bg-white px-2 text-slate-900">
+                                <option value="">—</option>
+                                <option value="PIX">PIX</option>
+                                <option value="CARTAO">CARTAO</option>
+                                <option value="BOLETO">BOLETO</option>
+                              </select>
+                            ) : (
+                              <>
+                                <div className="text-slate-800">{r.payment_method === "PIX" ? "Pix" : r.payment_method === "CARTAO" ? "Cartão" : r.payment_method === "BOLETO" ? "Boleto" : "—"}</div>
+                                <div className="text-[13px] text-slate-500">{r.is_paid && r.paid_at ? `Pago em ${new Date(r.paid_at).toLocaleDateString("pt-BR")}` : r.gateway ? gatewayLabel(r.gateway) : ""}</div>
+                              </>
+                            )}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className={["inline-flex whitespace-nowrap rounded-full px-3 py-1 text-[14px] font-semibold", st.c].join(" ")}>{st.t}</span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-3">
+                              <button type="button" onClick={() => router.push(`/adm/pedidos/${r.id}`)} className="whitespace-nowrap font-semibold text-cyan-700 hover:underline">Ver detalhes</button>
+                              <div className="relative">
+                                <button type="button" onClick={() => setDMenuId((v) => (v === r.id ? null : r.id))} title="Mais ações"
+                                  className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100">
+                                  <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+                                </button>
+                                {dMenuId === r.id ? (
+                                  <>
+                                    <div className="fixed inset-0 z-40" onClick={() => setDMenuId(null)} />
+                                    <div className="absolute right-0 z-50 mt-1 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
+                                      <button type="button" onClick={() => { setDMenuId(null); setEditingDueDateId(r.id); }} className="block w-full px-4 py-2.5 text-left text-[15px] text-slate-800 hover:bg-slate-50">Alterar vencimento</button>
+                                      <button type="button" onClick={() => { setDMenuId(null); setEditingPaymentId(r.id); }} className="block w-full px-4 py-2.5 text-left text-[15px] text-slate-800 hover:bg-slate-50">Alterar forma de pagamento</button>
+                                      <button type="button" onClick={() => { setDMenuId(null); router.push(`/adm/pedidos/${r.id}`); }} className="block w-full px-4 py-2.5 text-left text-[15px] text-slate-800 hover:bg-slate-50">Abrir pedido</button>
+                                    </div>
+                                  </>
+                                ) : null}
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* paginação */}
+              <div className="mt-4 flex items-center justify-between gap-3">
+                <div className="text-[15px] text-slate-600">
+                  Exibindo {Math.min((page - 1) * PAGE_SIZE + 1, rows.length)}–{Math.min(page * PAGE_SIZE, rows.length)} de {rows.length} {rows.length === 1 ? "cobrança" : "cobranças"}
+                </div>
+                {Math.ceil(rows.length / PAGE_SIZE) > 1 ? (
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1}
+                      className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40">‹</button>
+                    {Array.from({ length: Math.ceil(rows.length / PAGE_SIZE) }, (_, i) => i + 1)
+                      .filter((n) => n === 1 || n === Math.ceil(rows.length / PAGE_SIZE) || Math.abs(n - page) <= 1)
+                      .map((n, i, arr) => (
+                        <span key={n} className="flex items-center gap-2">
+                          {i > 0 && n - arr[i - 1] > 1 ? <span className="text-slate-400">…</span> : null}
+                          <button type="button" onClick={() => setPage(n)}
+                            className={["grid h-10 min-w-10 place-items-center rounded-xl border px-2 text-[15px] font-semibold", n === page ? "border-cyan-600 bg-cyan-600 text-white" : "border-slate-200 text-slate-700 hover:bg-slate-50"].join(" ")}>{n}</button>
+                        </span>
+                      ))}
+                    <button type="button" onClick={() => setPage(Math.min(Math.ceil(rows.length / PAGE_SIZE), page + 1))} disabled={page >= Math.ceil(rows.length / PAGE_SIZE)}
+                      className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40">›</button>
+                  </div>
+                ) : null}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {windowActive ? (
+        <div className="mt-3 text-[13px] text-slate-500">
+          Mostrando os últimos {RECENT_PAID_DAYS} dias + todas as cobranças em aberto. Para o histórico completo, preencha a data inicial.
+        </div>
+      ) : null}
+    </div>
+
+    {/* painéis (celular: de baixo; computador: na lateral) */}
       {/* painel: filtros */}
       <MSheet open={mFilterOpen} onClose={() => setMFilterOpen(false)} title="Filtros"
         footer={
@@ -1336,7 +1633,6 @@ export default function AdmFinanceiroPage() {
           </div>
         </div>
       </MSheet>
-    </div>
 
       {showRelatorio && (
         <RelatorioFinanceiro
