@@ -4,6 +4,23 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { PageHeader, Input, Select, Badge } from "@/app/components/ui";
+import {
+  MPill,
+  MSheet,
+  MChip,
+  MSectionLabel,
+  MSummary,
+  MSearchBar,
+  MTabs,
+  MQuickButton,
+  MIconRefresh,
+  MIconUser,
+  MIconCalendar,
+  MIconChevronRight,
+  mCardClass,
+  shortCode,
+  type MTone,
+} from "@/app/components/mobileUi";
 
 type UnifiedLogisticStatus =
   | "RECEBIDO"
@@ -241,6 +258,18 @@ function confirmationBadgeTone(status: ConfirmationStatus | null) {
   }
 }
 
+/* cores das etiquetas no celular */
+function mLogisticTone(status: UnifiedLogisticStatus): MTone {
+  if (status === "EM_SEPARACAO") return "amber";
+  if (status === "SAIU_PARA_ENTREGA") return "violet";
+  if (status === "ENTREGUE") return "green";
+  return "blue";
+}
+
+function mBadgeTone(tone: "neutral" | "green" | "yellow" | "red" | "blue"): MTone {
+  return tone === "neutral" ? "slate" : tone;
+}
+
 function getSortTime(row: LogisticsListRow, sortBy: SortOption) {
   if (sortBy === "saida_entrega") {
     return row.delivery_started_at ? new Date(row.delivery_started_at).getTime() : 0;
@@ -329,6 +358,8 @@ export default function AdmLogisticaPage() {
     useState<"TODOS" | UnifiedLogisticStatus>("TODOS");
   const [sortBy, setSortBy] = useState<SortOption>("recentes");
   const [tab, setTab] = useState<TabKey>("OPEN");
+  // só visual (celular): abre/fecha a folha de filtros
+  const [mFilterOpen, setMFilterOpen] = useState(false);
 
   const loadData = useCallback(async (isRefresh = false) => {
     try {
@@ -539,8 +570,192 @@ export default function AdmLogisticaPage() {
     return { total, recebidos, separacao, emRota, entregues };
   }, [rows]);
 
+  const mFiltersOn = statusFilter !== "TODOS" || sortBy !== "recentes";
+
   return (
-    <div className="space-y-6">
+    <>
+    {/* ===== Celular (layout de app) ===== */}
+    <div className="-mx-4 -my-4 md:hidden">
+      <div className="px-4 pt-4">
+        <MSummary
+          items={[
+            { label: "Acompanhando", value: rowsByTab.open.length },
+            { label: "Em rota", value: metrics.emRota },
+            { label: "Entregues", value: metrics.entregues },
+          ]}
+        />
+
+        <div className="mt-5">
+          <MSearchBar
+            value={search}
+            onChange={setSearch}
+            placeholder="Pedido, loja ou motorista"
+            onFilter={() => setMFilterOpen(true)}
+            filtersOn={mFiltersOn}
+          />
+        </div>
+
+        <div className="mt-5">
+          <MTabs<TabKey>
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { value: "OPEN", label: "Acompanhando", count: rowsByTab.open.length },
+              { value: "DELIVERED", label: "Entregues", count: rowsByTab.delivered.length },
+            ]}
+          />
+        </div>
+      </div>
+
+      <div className="min-h-[50vh] bg-slate-50 px-4 pb-6 pt-5">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="text-[17px] font-bold text-slate-900">
+            {filteredRows.length} {filteredRows.length === 1 ? "pedido" : "pedidos"}
+          </div>
+          <MQuickButton onClick={() => loadData(true)} disabled={loading || refreshing}>
+            <MIconRefresh />
+            {refreshing ? "Atualizando..." : "Atualizar"}
+          </MQuickButton>
+        </div>
+
+        {mFiltersOn ? (
+          <div className="mb-4 flex flex-wrap gap-2">
+            {statusFilter !== "TODOS" ? <MPill tone="blue">{getUnifiedLabel(statusFilter)}</MPill> : null}
+            {sortBy !== "recentes" ? (
+              <MPill tone="slate">{SORT_OPTIONS.find((o) => o.value === sortBy)?.label}</MPill>
+            ) : null}
+          </div>
+        ) : null}
+
+        {loading ? (
+          <div className="py-10 text-center text-slate-500">Carregando logística…</div>
+        ) : error ? (
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-[15px] text-red-700">{error}</div>
+        ) : filteredRows.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-10 text-center text-slate-500">
+            Nenhum pedido encontrado{mFiltersOn || search ? " com esses filtros" : ""}.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {filteredRows.map((row) => (
+              <Link key={row.order_id} href={`/adm/logistica/${row.order_id}`} className={`block transition active:scale-[0.995] ${mCardClass}`}>
+                <div className="flex items-start gap-3 px-1">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[19px] font-extrabold uppercase tracking-[-0.01em] text-slate-900">
+                      {getStoreLabel(row, storesMap)}
+                    </div>
+                    <div className="mt-1 text-[15px] text-slate-500">
+                      {shortCode(row.order_id)} <span className="mx-1">•</span> {formatDateTime(row.order_created_at)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-2 px-1">
+                  <MPill tone={mLogisticTone(row.unified_logistic_status)}>{getUnifiedLabel(row.unified_logistic_status)}</MPill>
+                  {row.tracking_status ? (
+                    <MPill tone={mBadgeTone(trackingBadgeTone(row.tracking_status))}>
+                      Rastreio: {getTrackingStatusLabel(row.tracking_status)}
+                    </MPill>
+                  ) : null}
+                  {row.confirmation_status ? (
+                    <MPill tone={mBadgeTone(confirmationBadgeTone(row.confirmation_status))}>
+                      Código: {getConfirmationStatusLabel(row.confirmation_status)}
+                    </MPill>
+                  ) : null}
+                </div>
+
+                <div className="mt-3 space-y-2 px-1 text-[16px] text-slate-800">
+                  <div className="flex items-center gap-3">
+                    <span className="text-slate-700"><MIconUser /></span>
+                    {row.delivery_driver_name ? (
+                      <span className="min-w-0 truncate">
+                        {row.delivery_driver_name}
+                        {row.delivery_driver_phone ? (
+                          <span className="text-slate-500"> · {formatPhone(row.delivery_driver_phone)}</span>
+                        ) : null}
+                      </span>
+                    ) : (
+                      <span className="text-slate-500">Motorista não informado</span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-slate-700"><MIconCalendar /></span>
+                    <span className="min-w-0 truncate">
+                      {row.delivery_finished_at ? (
+                        <>Entregue {formatDateTime(row.delivery_finished_at)}</>
+                      ) : row.delivery_started_at ? (
+                        <>Saída {formatDateTime(row.delivery_started_at)}</>
+                      ) : (
+                        <span className="text-slate-500">Ainda não saiu para entrega</span>
+                      )}
+                    </span>
+                  </div>
+                  {row.last_seen_at ? (
+                    <div className="pl-[34px] text-[14px] text-slate-500">
+                      Última posição {formatDateTime(row.last_seen_at)}
+                    </div>
+                  ) : null}
+                  {row.delivery_notes ? (
+                    <div className="rounded-xl bg-slate-50 px-3 py-2 text-[14px] text-slate-600">
+                      {truncateText(row.delivery_notes, 90)}
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="mt-3 border-t border-slate-200" />
+                <span className="mt-3 flex h-[50px] w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-cyan-600 to-cyan-700 text-[17px] font-bold text-white shadow-[0_8px_20px_rgba(8,145,178,0.25)]">
+                  Abrir logística
+                  <MIconChevronRight />
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
+
+        {!loading && filteredRows.length > 0 ? (
+          <div className="mt-5 text-center text-[14px] text-slate-500">Atualiza sozinho a cada 30 segundos</div>
+        ) : null}
+      </div>
+
+      <MSheet open={mFilterOpen} onClose={() => setMFilterOpen(false)} title="Filtros">
+        <MSectionLabel first>Status logístico</MSectionLabel>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {DELIVERY_STATUS_OPTIONS.map((o) => (
+            <MChip key={o.value} active={statusFilter === o.value} onClick={() => setStatusFilter(o.value)}>
+              {o.value === "TODOS" ? "Todos" : o.label}
+            </MChip>
+          ))}
+        </div>
+
+        <MSectionLabel>Ordenar por</MSectionLabel>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {SORT_OPTIONS.map((o) => (
+            <MChip key={o.value} active={sortBy === o.value} onClick={() => setSortBy(o.value)}>
+              {o.label}
+            </MChip>
+          ))}
+        </div>
+
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setStatusFilter("TODOS");
+              setSortBy("recentes");
+            }}
+            className="h-12 rounded-xl border border-slate-200 font-semibold text-slate-700"
+          >
+            Limpar
+          </button>
+          <button type="button" onClick={() => setMFilterOpen(false)} className="h-12 rounded-xl bg-cyan-600 font-semibold text-white">
+            Ver {filteredRows.length} {filteredRows.length === 1 ? "pedido" : "pedidos"}
+          </button>
+        </div>
+      </MSheet>
+    </div>
+
+    {/* ===== Computador (layout original) ===== */}
+    <div className="hidden space-y-6 md:block">
       <PageHeader
         title="Logística"
         subtitle="Acompanhe separação, saída para entrega, rastreio e confirmação das entregas."
@@ -1028,5 +1243,6 @@ export default function AdmLogisticaPage() {
         </div>
       </div>
     </div>
+    </>
   );
 }

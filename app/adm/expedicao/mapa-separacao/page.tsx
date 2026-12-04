@@ -5,6 +5,16 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { requireAdminOrRedirect } from "@/lib/requireAdmin";
 import { PageHeader, Card, Input, Badge, Select } from "@/app/components/ui";
+import {
+  MPill,
+  MChip,
+  MSummary,
+  MSearchBar,
+  MQuickButton,
+  MIconRefresh,
+  MIconCalendar,
+  mCardClass,
+} from "@/app/components/mobileUi";
 
 type OrderRow = {
   id: string;
@@ -351,7 +361,115 @@ export default function AdmMapaSeparacaoPage() {
   }, [consolidated, orders, targetDate]);
 
   return (
-    <div className="space-y-5">
+    <>
+    {/* ===== Celular (layout de app) ===== */}
+    <div className="-mx-4 -my-4 md:hidden">
+      <div className="px-4 pt-4">
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <MQuickButton onClick={() => router.push("/adm/expedicao")}>‹ Expedição</MQuickButton>
+          <MQuickButton onClick={loadData}>
+            <MIconRefresh />
+            Atualizar
+          </MQuickButton>
+        </div>
+
+        <div className="mt-4">
+          <MSummary
+            items={[
+              { label: "Produtos", value: summary.products },
+              { label: "Pedidos", value: summary.orders },
+              { label: "Volumes", value: fmtNumBR(summary.totalPacks) },
+            ]}
+          />
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <MChip active={dateMode === "today"} onClick={() => setDateMode("today")}>
+            Hoje
+          </MChip>
+          <MChip active={dateMode === "custom"} onClick={() => setDateMode("custom")}>
+            Escolher data
+          </MChip>
+        </div>
+        {dateMode === "custom" ? (
+          <label className="mt-3 flex h-[52px] items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 text-slate-500 focus-within:border-cyan-500">
+            <MIconCalendar />
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="min-w-0 flex-1 bg-transparent text-slate-900 outline-none"
+            />
+          </label>
+        ) : null}
+
+        <div className="mt-4">
+          <MSearchBar value={search} onChange={setSearch} placeholder="Buscar SKU ou produto" />
+        </div>
+
+        <div className="mt-3 pb-4">
+          <MChip active={onlyWithPackRule} onClick={() => setOnlyWithPackRule(!onlyWithPackRule)}>
+            {onlyWithPackRule ? "✓ " : ""}Só itens com caixa/pacote
+          </MChip>
+        </div>
+      </div>
+
+      <div className="min-h-[50vh] bg-slate-50 px-4 pb-6 pt-5">
+        {msg ? (
+          <div className="mb-4 whitespace-pre-wrap rounded-2xl border border-slate-200 bg-white p-4 text-[15px] text-slate-700">{msg}</div>
+        ) : null}
+
+        <div className="mb-4 flex items-baseline justify-between gap-3">
+          <div className="text-[17px] font-bold text-slate-900">
+            {consolidated.length} {consolidated.length === 1 ? "produto" : "produtos"} a separar
+          </div>
+          <div className="shrink-0 text-[14px] text-slate-500">
+            {targetDate.split("-").reverse().join("/")}
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="py-10 text-center text-slate-500">Carregando…</div>
+        ) : consolidated.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-10 text-center text-slate-500">
+            Nenhum item encontrado para essa data.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {consolidated.map((item) => (
+              <div key={item.product_key} className={mCardClass}>
+                <div className="flex items-start gap-3 px-1">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[17px] font-extrabold leading-snug text-slate-900">{item.name}</div>
+                    <div className="mt-1 text-[14px] text-slate-500">
+                      {item.sku || "Sem SKU"} <span className="mx-1">•</span> {item.orders_count}{" "}
+                      {item.orders_count === 1 ? "pedido" : "pedidos"} / {item.stores_count}{" "}
+                      {item.stores_count === 1 ? "loja" : "lojas"}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="text-[22px] font-bold leading-none text-slate-900">{fmtNumBR(item.qty_total)}</div>
+                    <div className="mt-1 text-[13px] font-semibold uppercase text-slate-500">{item.unit}</div>
+                  </div>
+                </div>
+
+                {item.packs_total !== null && item.pack_base_text ? (
+                  <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-cyan-50 px-3 py-2.5">
+                    <div className="text-[14px] text-cyan-800">Base {item.pack_base_text}</div>
+                    <MPill tone="blue">
+                      Separar {fmtNumBR(item.packs_total)} {item.pack_label}
+                    </MPill>
+                  </div>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+
+    {/* ===== Computador (layout original) ===== */}
+    <div className="hidden space-y-5 md:block">
       <PageHeader
         title="Mapa de separação"
         subtitle="Consolidação dos itens a separar por data"
@@ -489,5 +607,6 @@ export default function AdmMapaSeparacaoPage() {
         </div>
       )}
     </div>
+    </>
   );
 }

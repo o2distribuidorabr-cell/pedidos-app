@@ -5,6 +5,27 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { requireAdminOrRedirect } from "@/lib/requireAdmin";
 import { PageHeader, Card, Input, Badge, Select } from "@/app/components/ui";
+import {
+  MPill,
+  MSheet,
+  MSheetButton,
+  MChip,
+  MSectionLabel,
+  MSummary,
+  MSearchBar,
+  MQuickButton,
+  MActionButton,
+  MIconRefresh,
+  MIconTruck,
+  MIconBag,
+  MIconBox,
+  MIconCalendar,
+  MIconChevronRight,
+  MIconDots,
+  mCardClass,
+  shortCode,
+  type MTone,
+} from "@/app/components/mobileUi";
 
 type UnifiedLogisticStatus =
   | "RECEBIDO"
@@ -240,6 +261,23 @@ function sortOrdersForExpedition(a: OrderRow, b: OrderRow) {
   return (b.created_at || "").localeCompare(a.created_at || "");
 }
 
+/* data curta no celular: 04/12 09:08 */
+function mShortDT(v: string | null | undefined) {
+  if (!v) return "-";
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return "-";
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/* cor da etiqueta de status no celular */
+function mLogisticTone(status: OrderRow["logistic_status"]): MTone {
+  if (status === "EM_SEPARACAO") return "amber";
+  if (status === "SAIU_PARA_ENTREGA") return "violet";
+  if (status === "ENTREGUE") return "green";
+  return "blue";
+}
+
 function PrimaryActionButton({ children, onClick, disabled, fullWidth, tone = "cyan" }: {
   children: React.ReactNode; onClick?: () => void; disabled?: boolean; fullWidth?: boolean; tone?: "cyan" | "amber" | "green" | "violet";
 }) {
@@ -334,6 +372,10 @@ export default function AdmExpedicaoPage() {
   const [routeNotes, setRouteNotes] = useState("");
   const [creatingRoute, setCreatingRoute] = useState(false);
   const [createdRouteToken, setCreatedRouteToken] = useState<string | null>(null);
+
+  // só visual (celular): folhas de filtros e de ações do pedido
+  const [mFilterOpen, setMFilterOpen] = useState(false);
+  const [mActionOrder, setMActionOrder] = useState<OrderRow | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -650,7 +692,7 @@ export default function AdmExpedicaoPage() {
 
   return (
     <>
-    <div className="space-y-5 no-print" id="page-content">
+    <div className="md:space-y-5 no-print" id="page-content">
       <style jsx global>{`
         @page { size: A4 portrait; margin: 10mm; }
         .print-only { display: none; }
@@ -684,6 +726,401 @@ export default function AdmExpedicaoPage() {
         }
       `}</style>
 
+      {/* ===== Celular (layout de app) ===== */}
+      <div className="-mx-4 -my-4 md:hidden">
+        <div className="px-4 pt-4">
+          <MSummary
+            items={[
+              { label: "Na fila", value: counts.total },
+              { label: "Para hoje", value: counts.hoje },
+              { label: "Atrasados", value: counts.atrasados, danger: counts.atrasados > 0 },
+            ]}
+          />
+
+          <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <MQuickButton onClick={() => router.push("/adm/expedicao/mapa-separacao")}>
+              <MIconBox />
+              Mapa de separação
+            </MQuickButton>
+            <MQuickButton onClick={() => (selectionMode ? exitSelectionMode() : setSelectionMode(true))}>
+              <MIconTruck />
+              {selectionMode ? "Cancelar rota" : "Montar rota"}
+            </MQuickButton>
+            <MQuickButton onClick={loadOrders}>
+              <MIconRefresh />
+              Atualizar
+            </MQuickButton>
+          </div>
+
+          <div className="mt-4">
+            <MSearchBar
+              value={search}
+              onChange={setSearch}
+              placeholder="Buscar pedido ou loja"
+              onFilter={() => setMFilterOpen(true)}
+              filtersOn={filterDeliveryMode !== "all" || filterForecast !== "all"}
+            />
+          </div>
+
+          <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {[
+              { value: "all", label: "Todos" },
+              { value: "RECEBIDO", label: "Recebidos" },
+              { value: "EM_SEPARACAO", label: "Em separação" },
+              { value: "SAIU_PARA_ENTREGA", label: "Em rota" },
+            ].map((o) => (
+              <span key={o.value} className="shrink-0">
+                <MChip active={filterLogistic === o.value} onClick={() => setFilterLogistic(o.value)}>
+                  {o.label}
+                </MChip>
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className={["min-h-[50vh] bg-slate-50 px-4 pt-5", selectionMode ? "pb-28" : "pb-6"].join(" ")}>
+          {msg ? (
+            <div className="mb-4 whitespace-pre-wrap rounded-2xl border border-slate-200 bg-white p-4 text-[15px] text-slate-700">{msg}</div>
+          ) : null}
+
+          {createdRouteToken && routeLink ? (
+            <div className="mb-4 rounded-[22px] border border-green-200 bg-green-50 p-4">
+              <div className="text-[16px] font-bold text-green-900">✅ Rota criada com sucesso!</div>
+              <div className="mt-1 text-[15px] text-green-700">Envie o link abaixo para o motorista:</div>
+              <div className="mt-2 break-all rounded-xl border border-green-200 bg-white p-3 text-[14px] font-semibold text-slate-900">{routeLink}</div>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigator.clipboard.writeText(routeLink)}
+                  className="h-11 rounded-xl bg-green-600 text-[15px] font-semibold text-white"
+                >
+                  Copiar link
+                </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(`Sua rota de entregas: ${routeLink}`)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="grid h-11 place-items-center rounded-xl border border-green-200 bg-white text-[15px] font-semibold text-green-700"
+                >
+                  WhatsApp
+                </a>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCreatedRouteToken(null)}
+                className="mt-2 h-10 w-full rounded-xl text-[15px] font-semibold text-slate-600"
+              >
+                Fechar
+              </button>
+            </div>
+          ) : null}
+
+          {selectionMode ? (
+            <div className="mb-4 rounded-2xl border border-violet-200 bg-violet-50 p-4 text-[15px] text-violet-800">
+              Toque nos pedidos para montar a rota. Escolha pelo menos 2.
+            </div>
+          ) : null}
+
+          <div className="mb-4 flex items-center justify-between">
+            <div className="text-[17px] font-bold text-slate-900">
+              {filtered.length} {filtered.length === 1 ? "pedido na fila" : "pedidos na fila"}
+            </div>
+            {filtered.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => (selectionMode ? exitSelectionMode() : setSelectionMode(true))}
+                className="text-[16px] font-medium text-cyan-700"
+              >
+                {selectionMode ? "Cancelar" : "Selecionar"}
+              </button>
+            ) : null}
+          </div>
+
+          {loading ? (
+            <div className="py-10 text-center text-slate-500">Carregando…</div>
+          ) : filtered.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-10 text-center text-slate-500">
+              Nenhum pedido pendente na fila de expedição.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filtered.map((order) => {
+                const currentStatus = order.logistic_status ?? "RECEBIDO";
+                const saving = savingId === order.id;
+                const agg = itemAggMap[order.id];
+                const today = todayYMD();
+                const forecastLate = !!order.delivery_forecast && order.delivery_forecast < today && currentStatus !== "ENTREGUE";
+                const forecastToday = order.delivery_forecast === today;
+                const isSelected = selectedIds.has(order.id);
+                const isPickup = order.delivery_mode === "RETIRADA";
+                const generating = generatingPickupId === order.id;
+
+                // mesmo botão que o computador usa, escolhido pela etapa do pedido
+                let primary: { label: string; run: () => void; solid: boolean; disabled: boolean };
+                if (currentStatus === "RECEBIDO") {
+                  primary = isPickup
+                    ? { label: generating ? "Gerando..." : "Iniciar separação", run: () => handleGeneratePickupCode(order), solid: true, disabled: saving || generating }
+                    : { label: "Iniciar separação", run: () => updateOrder(order.id, { logistic_status: "EM_SEPARACAO" }, "Em separação."), solid: true, disabled: saving };
+                } else if (currentStatus === "EM_SEPARACAO" && !isPickup) {
+                  primary = { label: "Sair para entrega", run: () => openDispatchChooser(order), solid: true, disabled: saving };
+                } else {
+                  primary = { label: "Ver pedido", run: () => router.push(`/adm/expedicao/pedido/${order.id}`), solid: false, disabled: saving };
+                }
+
+                return (
+                  <div
+                    key={order.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => (selectionMode ? toggleSelection(order.id) : router.push(`/adm/expedicao/pedido/${order.id}`))}
+                    className={[
+                      mCardClass,
+                      "transition active:scale-[0.995]",
+                      isSelected ? "!border-violet-400 ring-2 ring-violet-200" : forecastLate ? "!border-red-200" : "",
+                    ].join(" ")}
+                  >
+                    <div className="flex items-start gap-3 px-1">
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[19px] font-extrabold uppercase tracking-[-0.01em] text-slate-900">
+                          {order.stores?.name || "Loja não identificada"}
+                        </div>
+                        <div className="mt-1 text-[15px] text-slate-500">
+                          {shortCode(order.id)} <span className="mx-1">•</span> {mShortDT(order.created_at)}
+                        </div>
+                      </div>
+                      <div className="shrink-0 pt-0.5 text-[19px] font-bold text-slate-900">{fmtBRL(agg?.value_total ?? 0)}</div>
+                      {selectionMode ? (
+                        <span
+                          className={[
+                            "mt-1 grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 text-white",
+                            isSelected ? "border-violet-600 bg-violet-600" : "border-slate-300",
+                          ].join(" ")}
+                        >
+                          {isSelected ? "✓" : ""}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          title="Mais opções"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setMActionOrder(order);
+                          }}
+                          className="-mr-1 -mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-700 active:bg-slate-100"
+                        >
+                          <MIconDots />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap gap-2 px-1">
+                      <MPill tone={mLogisticTone(currentStatus)}>{logisticLabel(currentStatus)}</MPill>
+                      {forecastLate ? <MPill tone="red">Atrasado</MPill> : forecastToday ? <MPill tone="blue">Hoje</MPill> : null}
+                    </div>
+
+                    <div className="mt-3 space-y-2 px-1 text-[16px] text-slate-800">
+                      <div className="flex items-center gap-3">
+                        <span className="text-slate-700">{isPickup ? <MIconBag /> : <MIconTruck />}</span>
+                        {order.delivery_mode === "FRETE" ? (
+                          <span>
+                            Entrega
+                            {Number(order.freight_fee) > 0 ? <span className="text-slate-500"> · frete {fmtBRL(order.freight_fee)}</span> : null}
+                          </span>
+                        ) : isPickup ? (
+                          "Retirada"
+                        ) : (
+                          <span className="text-slate-500">Entrega não definida</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-slate-700"><MIconBox /></span>
+                        <span>
+                          {agg?.lines ?? 0} {(agg?.lines ?? 0) === 1 ? "item" : "itens"}
+                          <span className="text-slate-500"> · aprovado {mShortDT(order.approved_at)}</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    {!selectionMode ? (
+                      <>
+                        <div
+                          className="mt-3 flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <span className="text-slate-700"><MIconCalendar /></span>
+                          <span className="text-[15px] text-slate-600">Previsão</span>
+                          <input
+                            type="date"
+                            value={order.delivery_forecast ?? ""}
+                            onChange={(e) => updateOrder(order.id, { delivery_forecast: e.target.value || null }, "Previsão atualizada.")}
+                            disabled={saving}
+                            className="ml-auto h-10 min-w-0 rounded-lg border border-slate-200 bg-white px-2 text-slate-900 outline-none focus:border-cyan-500 disabled:opacity-50"
+                          />
+                        </div>
+
+                        {isPickup && order.logistic_status === "EM_SEPARACAO" ? (
+                          <div className="mt-3 rounded-xl border border-cyan-100 bg-cyan-50 p-3 text-[14px] text-cyan-800">
+                            🔐 Código de retirada gerado — o cliente já pode confirmar em <b>Pedidos → Acompanhar entrega</b> no portal. Quando confirmar, o pedido sai desta lista sozinho.
+                          </div>
+                        ) : null}
+
+                        {order.notes ? (
+                          <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-[14px] text-slate-600">
+                            <span className="font-semibold text-slate-700">Obs.: </span>
+                            <span className="whitespace-pre-wrap">{order.notes}</span>
+                          </div>
+                        ) : null}
+
+                        <div className="mt-3 border-t border-slate-200" />
+                        <MActionButton
+                          className="mt-3"
+                          solid={primary.solid}
+                          disabled={primary.disabled}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            primary.run();
+                          }}
+                        >
+                          {primary.label}
+                          <MIconChevronRight />
+                        </MActionButton>
+                      </>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {!loading && filtered.length > 0 && !selectionMode ? (
+            <div className="mt-5 text-center text-[14px] text-slate-500">Toque no pedido para ver os detalhes</div>
+          ) : null}
+        </div>
+
+        {/* barra de rota (modo seleção) */}
+        {selectionMode ? (
+          <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-40 px-4 pb-3">
+            <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+              <div className="flex-1 pl-1 text-[15px] font-semibold text-slate-700">
+                {selectedIds.size} {selectedIds.size === 1 ? "selecionado" : "selecionados"}
+              </div>
+              <button
+                type="button"
+                disabled={selectedIds.size < 2}
+                onClick={() => setRouteModalOpen(true)}
+                className="h-11 rounded-xl bg-violet-600 px-4 text-[15px] font-semibold text-white disabled:opacity-40"
+              >
+                Criar rota
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {/* filtros */}
+        <MSheet open={mFilterOpen} onClose={() => setMFilterOpen(false)} title="Filtros">
+          <MSectionLabel first>Status logístico</MSectionLabel>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {[
+              { value: "all", label: "Todos" },
+              { value: "RECEBIDO", label: "Recebido" },
+              { value: "EM_SEPARACAO", label: "Em separação" },
+              { value: "SAIU_PARA_ENTREGA", label: "Saiu para entrega" },
+            ].map((o) => (
+              <MChip key={o.value} active={filterLogistic === o.value} onClick={() => setFilterLogistic(o.value)}>
+                {o.label}
+              </MChip>
+            ))}
+          </div>
+
+          <MSectionLabel>Entrega</MSectionLabel>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {[
+              { value: "all", label: "Todas" },
+              { value: "FRETE", label: "Frete" },
+              { value: "RETIRADA", label: "Retirada" },
+            ].map((o) => (
+              <MChip key={o.value} active={filterDeliveryMode === o.value} onClick={() => setFilterDeliveryMode(o.value)}>
+                {o.label}
+              </MChip>
+            ))}
+          </div>
+
+          <MSectionLabel>Previsão</MSectionLabel>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {[
+              { value: "all", label: "Todas" },
+              { value: "today", label: "Hoje" },
+              { value: "late", label: "Atrasadas" },
+              { value: "empty", label: "Sem previsão" },
+            ].map((o) => (
+              <MChip key={o.value} active={filterForecast === o.value} onClick={() => setFilterForecast(o.value)}>
+                {o.label}
+              </MChip>
+            ))}
+          </div>
+
+          <div className="mt-6 grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setFilterLogistic("all");
+                setFilterDeliveryMode("all");
+                setFilterForecast("all");
+              }}
+              className="h-12 rounded-xl border border-slate-200 font-semibold text-slate-700"
+            >
+              Limpar
+            </button>
+            <button type="button" onClick={() => setMFilterOpen(false)} className="h-12 rounded-xl bg-cyan-600 font-semibold text-white">
+              Ver {filtered.length} {filtered.length === 1 ? "pedido" : "pedidos"}
+            </button>
+          </div>
+        </MSheet>
+
+        {/* ações do pedido (⋯) */}
+        <MSheet
+          open={!!mActionOrder}
+          onClose={() => setMActionOrder(null)}
+          title={mActionOrder ? `Pedido ${shortCode(mActionOrder.id)} · ${mActionOrder.stores?.name || "Loja"}` : ""}
+        >
+          {mActionOrder ? (() => {
+            const o = mActionOrder;
+            const busy = savingId === o.id;
+            const close = () => setMActionOrder(null);
+            return (
+              <div className="-mx-2">
+                <MSheetButton onClick={() => { close(); router.push(`/adm/expedicao/pedido/${o.id}`); }}>Ver pedido</MSheetButton>
+                <MSheetButton disabled={busy || printingId === o.id} onClick={() => { close(); handlePrintOrder(o); }}>
+                  {printingId === o.id ? "Preparando..." : "Imprimir pedido"}
+                </MSheetButton>
+                <MSheetButton disabled={busy} onClick={() => { close(); updateOrder(o.id, { logistic_status: "RECEBIDO" }, "Marcado como recebido."); }}>
+                  Marcar como recebido
+                </MSheetButton>
+                {o.delivery_mode === "RETIRADA" ? (
+                  <MSheetButton
+                    disabled={busy || generatingPickupId === o.id || o.logistic_status === "EM_SEPARACAO"}
+                    onClick={() => { close(); handleGeneratePickupCode(o); }}
+                  >
+                    {o.logistic_status === "EM_SEPARACAO" ? "✓ Em separação (código gerado)" : "Em separação + código de retirada"}
+                  </MSheetButton>
+                ) : (
+                  <MSheetButton disabled={busy} onClick={() => { close(); updateOrder(o.id, { logistic_status: "EM_SEPARACAO" }, "Em separação."); }}>
+                    Marcar em separação
+                  </MSheetButton>
+                )}
+                {o.delivery_mode !== "RETIRADA" ? (
+                  <MSheetButton disabled={busy} onClick={() => { close(); openDispatchChooser(o); }}>
+                    Sair para entrega
+                  </MSheetButton>
+                ) : null}
+              </div>
+            );
+          })() : null}
+        </MSheet>
+      </div>
+
+      {/* ===== Computador (layout original) ===== */}
+      <div className="hidden space-y-5 md:block">
       <PageHeader
         title="Expedição"
         subtitle="Fila operacional simples, rápida e pensada para uso no celular"
@@ -927,6 +1364,7 @@ export default function AdmExpedicaoPage() {
           })}
         </div>
       )}
+      </div>
 
       {/* Modal: criar rota */}
       {routeModalOpen ? (
