@@ -7,6 +7,7 @@ import L from "leaflet";
 import PortalShell from "@/app/components/PortalShell";
 import { PageHeader, Badge } from "@/app/components/ui";
 import { MIconRefresh, shortCode } from "@/app/components/mobileUi";
+import { DeskHeader, DeskRefreshButton } from "@/app/components/desk";
 
 type DeliveryStatus = "PENDENTE" | "EM_SEPARACAO" | "SAIU_PARA_ENTREGA" | "ENTREGUE" | "OCORRENCIA";
 type TrackingStatus = "PENDENTE" | "ATIVO" | "PAUSADO" | "ENCERRADO";
@@ -414,17 +415,11 @@ export default function PedidoEntregaPage({ params }: Props) {
         </div>
 
         <div className="max-md:hidden">
-        <PageHeader
-          title={`Entrega do pedido ${id.slice(0, 8)}`}
-          subtitle="Acompanhe o andamento da entrega em tempo real."
-          right={
-            <div className="flex flex-wrap gap-2">
-              <SecondaryActionButton onClick={() => loadData(true)} disabled={refreshing}>
-                {refreshing ? "Atualizando..." : "Atualizar"}
-              </SecondaryActionButton>
-              <SecondaryActionButton onClick={() => window.history.back()}>Voltar ao pedido</SecondaryActionButton>
-            </div>
-          }
+        <DeskHeader
+          back={{ label: "Voltar ao pedido", onClick: () => window.history.back() }}
+          title={`Entrega do pedido ${shortCode(id)}`}
+          subtitle={`${isLive ? "Ao vivo · " : ""}Acompanhe o andamento da entrega. A tela atualiza sozinha a cada 3 segundos.`}
+          actions={<DeskRefreshButton onClick={() => loadData(true)} loading={refreshing} disabled={refreshing} />}
         />
         </div>
 
