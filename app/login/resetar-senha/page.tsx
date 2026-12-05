@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRouter } from "next/navigation";
 import { Card, PageHeader, Input, Button } from "@/app/components/ui";
+import AuthDeskPanel from "@/app/components/AuthDeskPanel";
 import {
   clearPasswordResetPending,
   markPasswordResetPending,
@@ -141,8 +142,10 @@ export default function ResetarSenhaPage() {
   }
 
   return (
-    <main className="min-h-screen p-4 grid place-items-center bg-[radial-gradient(1200px_600px_at_20%_10%,rgba(0,0,0,0.06),transparent_60%),#f6f7fb]">
-      <div className="w-full max-w-xl space-y-4">
+    <main className="min-h-screen p-4 grid place-items-center bg-[radial-gradient(1200px_600px_at_20%_10%,rgba(0,0,0,0.06),transparent_60%),#f6f7fb] lg:grid-cols-2 lg:place-items-stretch lg:bg-[#f4f7fb] lg:bg-none lg:p-0">
+      <AuthDeskPanel />
+      <div className="contents lg:flex lg:items-center lg:justify-center lg:px-12 lg:py-10">
+      <div className="w-full max-w-xl space-y-4 lg:max-w-[540px]">
         <PageHeader title="Resetar senha" subtitle="Defina uma nova senha" />
 
         <Card title="Nova senha">
@@ -209,6 +212,7 @@ export default function ResetarSenhaPage() {
             </div>
           )}
         </Card>
+      </div>
       </div>
     </main>
   );

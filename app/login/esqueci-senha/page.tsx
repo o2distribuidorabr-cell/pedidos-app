@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { Card, PageHeader, Input, Button } from "@/app/components/ui";
+import AuthDeskPanel from "@/app/components/AuthDeskPanel";
 
 export default function EsqueciSenhaPage() {
   const router = useRouter();
@@ -48,8 +49,10 @@ export default function EsqueciSenhaPage() {
   }
 
   return (
-    <main className="min-h-screen p-4 grid place-items-center bg-[radial-gradient(1200px_600px_at_20%_10%,rgba(0,0,0,0.06),transparent_60%),#f6f7fb]">
-      <div className="w-full max-w-xl space-y-4">
+    <main className="min-h-screen p-4 grid place-items-center bg-[radial-gradient(1200px_600px_at_20%_10%,rgba(0,0,0,0.06),transparent_60%),#f6f7fb] lg:grid-cols-2 lg:place-items-stretch lg:bg-[#f4f7fb] lg:bg-none lg:p-0">
+      <AuthDeskPanel />
+      <div className="contents lg:flex lg:items-center lg:justify-center lg:px-12 lg:py-10">
+      <div className="w-full max-w-xl space-y-4 lg:max-w-[540px]">
         <PageHeader
           title="Esqueci minha senha"
           subtitle="Informe seu e-mail para receber o link de redefinição"
@@ -87,6 +90,7 @@ export default function EsqueciSenhaPage() {
             </div>
           </div>
         </Card>
+      </div>
       </div>
     </main>
   );
