@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { requireAdminOrRedirect } from "@/lib/requireAdmin";
 import { PageHeader, Card } from "@/app/components/ui";
+import { DeskHeader } from "@/app/components/desk";
 
 type Message = {
   id: number;
@@ -107,15 +108,20 @@ export default function ChatAdmPage() {
   if (!ready) return null;
 
   return (
-    <div className="flex flex-col gap-6 p-4 md:p-6 max-w-3xl mx-auto">
+    <div className="flex flex-col gap-6 p-4 md:p-0 max-w-3xl md:max-w-5xl mx-auto md:mx-0">
+      <div className="md:hidden">
       <PageHeader
         title="Chat de consultas"
         subtitle="Faça perguntas em linguagem natural sobre os pedidos"
       />
+      </div>
+      <div className="hidden md:block">
+        <DeskHeader title="Chat de consultas" subtitle="Faça perguntas em linguagem natural sobre os pedidos" />
+      </div>
 
       <Card>
         {/* Messages */}
-        <div className="flex flex-col gap-3 min-h-[360px] max-h-[520px] overflow-y-auto pb-2">
+        <div className="flex flex-col gap-3 min-h-[360px] max-h-[520px] md:max-h-[60vh] overflow-y-auto pb-2">
           {messages.map((msg) => (
             <div
               key={msg.id}

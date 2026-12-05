@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { PageHeader, Badge, Input, Select } from "@/app/components/ui";
+import { DeskHeader, DeskRefreshButton, DeskTable, DeskPill, deskTdCls, deskTrCls } from "@/app/components/desk";
 
 type RouteStop = {
   id: string;
@@ -331,6 +332,15 @@ export default function AdmRotaLalamovePage({ params }: Props) {
 
   return (
     <div className="space-y-6">
+      <div className="hidden md:block">
+        <DeskHeader
+          back={{ onClick: () => router.push("/adm/expedicao"), label: "Voltar para expedição" }}
+          title={`Rota Lalamove — ${routeId.slice(0, 8)}`}
+          subtitle={`${stops.length} paradas • ${humanizeStatus(route.status)}`}
+          actions={<DeskRefreshButton onClick={() => loadRoute()} />}
+        />
+      </div>
+      <div className="md:hidden">
       <PageHeader
         title={`Rota Lalamove — ${routeId.slice(0, 8)}`}
         subtitle={`${stops.length} paradas • ${humanizeStatus(route.status)}`}
@@ -341,6 +351,7 @@ export default function AdmRotaLalamovePage({ params }: Props) {
           </div>
         }
       />
+      </div>
 
       {message ? (
         <div className={`rounded-[26px] border p-4 text-sm ${messageTone === "green" ? "border-green-200 bg-green-50 text-green-700" : "border-red-200 bg-red-50 text-red-700"}`}>
@@ -388,7 +399,26 @@ export default function AdmRotaLalamovePage({ params }: Props) {
             <div className="text-base font-semibold text-slate-900">Paradas da rota</div>
             <div className="mt-1 text-sm text-slate-600">Ordem calculada automaticamente pela distância.</div>
 
-            <div className="mt-4 space-y-3">
+            <div className="mt-4 hidden md:block">
+              <DeskTable minWidth={0} headers={["#", "Destinatário", "Endereço", "Status"]}>
+                {stops.map((stop) => (
+                  <tr key={stop.id} className={deskTrCls}>
+                    <td className={deskTdCls + " font-semibold text-slate-500"}>{stop.stop_order}</td>
+                    <td className={deskTdCls + " font-semibold text-slate-900"}>{stop.store_name || "Destinatário"}</td>
+                    <td className={deskTdCls + " text-sm text-slate-600"}>
+                      <div>{stop.address || "—"}</div>
+                      {stop.address_lat && stop.address_lng ? null : (
+                        <div className="mt-1 text-xs text-red-500">Sem coordenadas — geocodifique as lojas</div>
+                      )}
+                    </td>
+                    <td className={deskTdCls}>
+                      <DeskPill tone={stop.status === "CONFIRMADO" ? "green" : "slate"}>{stop.status === "CONFIRMADO" ? "Entregue" : "Pendente"}</DeskPill>
+                    </td>
+                  </tr>
+                ))}
+              </DeskTable>
+            </div>
+            <div className="mt-4 space-y-3 md:hidden">
               {stops.map((stop, index) => (
                 <div key={stop.id} className={["rounded-[18px] border p-4", stop.status === "CONFIRMADO" ? "border-green-200 bg-green-50" : "border-slate-200 bg-slate-50"].join(" ")}>
                   <div className="flex items-start justify-between gap-3">
