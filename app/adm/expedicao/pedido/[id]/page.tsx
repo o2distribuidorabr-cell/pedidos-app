@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { requireAdminOrRedirect } from "@/lib/requireAdmin";
 import { PageHeader, Card, Badge } from "@/app/components/ui";
+import { DeskHeader, DeskNotice, DeskKpis, DeskCard, DeskTable, DeskEmpty, DeskPill, dIcons, deskTdCls, deskTrCls } from "@/app/components/desk";
 import { MPill, MSummary, MIconTruck, MIconBag, MIconCalendar, mCardClass, shortCode } from "@/app/components/mobileUi";
 
 type OrderRow = {
@@ -370,204 +371,80 @@ export default function AdmExpedicaoPedidoPage() {
       </div>
     </div>
 
-    {/* ===== Computador (layout original) ===== */}
-    <div className="hidden space-y-5 md:block">
-      <PageHeader
-        title="Pedido para separação"
-        subtitle="Visão operacional da expedição"
-        right={
-          <button
-            type="button"
-            onClick={() => router.push("/adm/expedicao")}
-            className="inline-flex h-11 items-center justify-center rounded-[18px] border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
-          >
-            Voltar
-          </button>
+    {/* ===== Computador (layout novo) ===== */}
+    <div className="hidden space-y-6 md:block">
+      <DeskHeader
+        back={{ label: "Voltar para expedição", onClick: () => router.push("/adm/expedicao") }}
+        title={`Pedido ${shortCode(order.id)} · separação`}
+        subtitle={order.stores?.name || "Loja não identificada"}
+        actions={
+          <DeskPill tone={mStatus === "ENTREGUE" ? "green" : mStatus === "EM_SEPARACAO" ? "amber" : "blue"}>
+            {mStatus === "EM_SEPARACAO" ? "Em separação" : mStatus === "ENTREGUE" ? "Entregue" : "Recebido"}
+          </DeskPill>
         }
       />
 
-      {msg ? (
-        <Card>
-          <div className="text-sm text-slate-700 whitespace-pre-wrap">{msg}</div>
-        </Card>
-      ) : null}
+      {msg ? <DeskNotice tone="amber">{msg}</DeskNotice> : null}
 
-      <div className="rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-sm font-semibold text-slate-900 break-all">
-              Pedido {order.id}
-            </div>
-            <div className="mt-1 text-sm text-slate-600">
-              {order.stores?.name || "Loja não identificada"}
-            </div>
-            {order.stores?.legal_name ? (
-              <div className="mt-1 text-xs text-slate-500">
-                {order.stores.legal_name}
+      <DeskKpis items={[
+        { label: "Itens (linhas)", value: String(totals.lines), icon: dIcons.box, tone: "cyan" },
+        { label: "Quantidade total", value: fmtNumBR(totals.qtyTotal), icon: dIcons.layers, tone: "violet" },
+        { label: "Valor dos itens", value: fmtBRL(totals.valueTotal), icon: dIcons.money, tone: "green" },
+        { label: "Previsão de entrega", value: fmtDate(order.delivery_forecast), sub: deliveryModeLabel(order.delivery_mode), icon: dIcons.truck, tone: "amber" },
+      ]} />
+
+      <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-6">
+        <div className="min-w-0 space-y-6">
+          <DeskCard title="Itens para separar" subtitle="Confira a quantidade de cada produto">
+            {items.length === 0 ? (
+              <DeskEmpty>Nenhum item encontrado neste pedido.</DeskEmpty>
+            ) : (
+              <DeskTable minWidth={0} headers={["#", "Produto", "Separar", <span key="v" className="block text-right">Valor</span>]}>
+                {items.map((item, index) => {
+                  const unit = item.products?.unit || item.unit || "UN";
+                  const total = Number(item.qty ?? 0) * Number(item.unit_cost ?? 0);
+                  return (
+                    <tr key={item.id} className={deskTrCls}>
+                      <td className={deskTdCls + " w-10 font-bold text-slate-400"}>{index + 1}</td>
+                      <td className={deskTdCls}>
+                        <div className="font-semibold text-slate-900">{item.products?.name || "Produto sem nome"}</div>
+                        <div className="text-[13px] text-slate-500">SKU {item.products?.sku || "-"}</div>
+                      </td>
+                      <td className={deskTdCls + " whitespace-nowrap text-[17px] font-bold text-cyan-700"}>{fmtNumBR(item.qty)} <span className="text-[14px] font-medium text-slate-500">{unit}</span></td>
+                      <td className={deskTdCls + " whitespace-nowrap text-right font-semibold text-slate-900"}>{fmtBRL(total)}</td>
+                    </tr>
+                  );
+                })}
+              </DeskTable>
+            )}
+          </DeskCard>
+
+          {order.notes ? (
+            <DeskCard title="Observações do pedido">
+              <div className="whitespace-pre-wrap rounded-xl bg-amber-50 px-4 py-3 text-[15px] text-amber-900">{order.notes}</div>
+            </DeskCard>
+          ) : null}
+        </div>
+
+        <DeskCard title="Dados do pedido">
+          <div className="space-y-3 text-[15px]">
+            {([
+              ["Loja", order.stores?.name || "-"],
+              ["Razão social", order.stores?.legal_name || "-"],
+              ["Criado", fmtDT(order.created_at)],
+              ["Aprovado", fmtDT(order.approved_at)],
+              ["Entrega", deliveryModeLabel(order.delivery_mode)],
+              ["Frete", fmtBRL(order.freight_fee)],
+              ["Pagamento", `${order.is_paid ? "Pago" : "Pendente"} · ${paymentLabel(order.payment_method)}`],
+            ] as const).map(([l, val]) => (
+              <div key={l} className="flex justify-between gap-3 border-b border-slate-100 pb-2 last:border-0">
+                <span className="text-slate-500">{l}</span>
+                <b className="text-right text-slate-900">{val}</b>
               </div>
-            ) : null}
+            ))}
           </div>
-
-          <Badge tone={statusTone(order.logistic_status ?? "RECEBIDO") as any}>
-            {order.logistic_status === "EM_SEPARACAO"
-              ? "Em separação"
-              : order.logistic_status === "ENTREGUE"
-              ? "Entregue"
-              : "Recebido"}
-          </Badge>
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-          <div className="rounded-[18px] bg-slate-50 p-3">
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Criado
-            </div>
-            <div className="mt-1 font-semibold text-slate-900">
-              {fmtDT(order.created_at)}
-            </div>
-          </div>
-
-          <div className="rounded-[18px] bg-slate-50 p-3">
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Aprovado
-            </div>
-            <div className="mt-1 font-semibold text-slate-900">
-              {fmtDT(order.approved_at)}
-            </div>
-          </div>
-
-          <div className="rounded-[18px] bg-slate-50 p-3">
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Previsão
-            </div>
-            <div className="mt-1 font-semibold text-slate-900">
-              {fmtDate(order.delivery_forecast)}
-            </div>
-          </div>
-
-          <div className="rounded-[18px] bg-slate-50 p-3">
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Tipo entrega
-            </div>
-            <div className="mt-1 font-semibold text-slate-900">
-              {deliveryModeLabel(order.delivery_mode)}
-            </div>
-          </div>
-
-          <div className="rounded-[18px] bg-slate-50 p-3">
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Pagamento
-            </div>
-            <div className="mt-1 font-semibold text-slate-900">
-              {order.is_paid ? "Pago" : "Pendente"} • {paymentLabel(order.payment_method)}
-            </div>
-          </div>
-
-          <div className="rounded-[18px] bg-slate-50 p-3">
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Frete
-            </div>
-            <div className="mt-1 font-semibold text-slate-900">
-              {fmtBRL(order.freight_fee)}
-            </div>
-          </div>
-        </div>
+        </DeskCard>
       </div>
-
-      <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-[22px] border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Linhas</div>
-          <div className="mt-2 text-2xl font-semibold text-slate-900">{totals.lines}</div>
-        </div>
-
-        <div className="rounded-[22px] border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Quantidade</div>
-          <div className="mt-2 text-2xl font-semibold text-slate-900">
-            {fmtNumBR(totals.qtyTotal)}
-          </div>
-        </div>
-
-        <div className="rounded-[22px] border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Valor</div>
-          <div className="mt-2 text-2xl font-semibold text-slate-900">
-            {fmtBRL(totals.valueTotal)}
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="text-sm font-semibold text-slate-900">Itens para separar</div>
-
-        {items.length === 0 ? (
-          <div className="mt-4 rounded-[18px] border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
-            Nenhum item encontrado neste pedido.
-          </div>
-        ) : (
-          <div className="mt-4 space-y-3">
-            {items.map((item, index) => {
-              const unit = item.products?.unit || item.unit || "UN";
-              const total = Number(item.qty ?? 0) * Number(item.unit_cost ?? 0);
-
-              return (
-                <div
-                  key={item.id}
-                  className="rounded-[20px] border border-slate-200 bg-slate-50 p-4"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        Item {index + 1}
-                      </div>
-                      <div className="mt-1 text-sm font-semibold text-slate-900">
-                        {item.products?.name || "Produto sem nome"}
-                      </div>
-                      <div className="mt-1 text-xs text-slate-500">
-                        SKU: {item.products?.sku || "-"}
-                      </div>
-                    </div>
-
-                    <div className="text-right">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        Separar
-                      </div>
-                      <div className="mt-1 text-lg font-semibold text-cyan-700">
-                        {fmtNumBR(item.qty)} {unit}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 grid grid-cols-2 gap-3">
-                    <div className="rounded-[16px] bg-white p-3">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                        Unidade
-                      </div>
-                      <div className="mt-1 text-sm font-semibold text-slate-900">{unit}</div>
-                    </div>
-
-                    <div className="rounded-[16px] bg-white p-3">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                        Valor total
-                      </div>
-                      <div className="mt-1 text-sm font-semibold text-slate-900">
-                        {fmtBRL(total)}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {order.notes ? (
-        <div className="rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-sm font-semibold text-slate-900">Observações</div>
-          <div className="mt-3 rounded-[18px] border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 whitespace-pre-wrap">
-            {order.notes}
-          </div>
-        </div>
-      ) : null}
     </div>
     </>
   );

@@ -6,6 +6,10 @@ import { supabase } from "@/lib/supabaseClient";
 import { requireAdminOrRedirect } from "@/lib/requireAdmin";
 import { PageHeader, Card, Input, Badge, Select } from "@/app/components/ui";
 import {
+  DeskHeader, DeskRefreshButton, DeskNotice, DeskKpis, DeskCard, DeskSearch, DeskTable, DeskEmpty, DeskPill,
+  dIcons, deskSelectCls, deskTdCls, deskTrCls,
+} from "@/app/components/desk";
+import {
   MPill,
   MChip,
   MSummary,
@@ -468,144 +472,73 @@ export default function AdmMapaSeparacaoPage() {
       </div>
     </div>
 
-    {/* ===== Computador (layout original) ===== */}
-    <div className="hidden space-y-5 md:block">
-      <PageHeader
+    {/* ===== Computador (layout novo) ===== */}
+    <div className="hidden space-y-6 md:block">
+      <DeskHeader
+        back={{ label: "Voltar para expedição", onClick: () => router.push("/adm/expedicao") }}
         title="Mapa de separação"
-        subtitle="Consolidação dos itens a separar por data"
-        right={
-          <div className="flex flex-wrap gap-2">
-            <SecondaryActionButton onClick={() => router.push("/adm/expedicao")}>
-              Voltar para expedição
-            </SecondaryActionButton>
-            <SecondaryActionButton onClick={loadData}>Atualizar</SecondaryActionButton>
-          </div>
-        }
+        subtitle="Tudo o que precisa ser separado para a data escolhida, somado por produto."
+        actions={<DeskRefreshButton onClick={loadData} loading={loading} />}
       />
 
-      {msg ? (
-        <Card>
-          <div className="text-sm text-slate-700 whitespace-pre-wrap">{msg}</div>
-        </Card>
-      ) : null}
+      {msg ? <DeskNotice tone="amber">{msg}</DeskNotice> : null}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <SummaryBox title="Produtos" value={String(summary.products)} />
-        <SummaryBox title="Pedidos" value={String(summary.orders)} />
-        <SummaryBox title="Quantidade total" value={fmtNumBR(summary.totalQty)} />
-        <SummaryBox title="Volumes" value={fmtNumBR(summary.totalPacks)} subtitle="Somente itens com conversão" />
-      </div>
+      <DeskKpis items={[
+        { label: "Produtos", value: String(summary.products), icon: dIcons.box, tone: "cyan" },
+        { label: "Pedidos", value: String(summary.orders), sub: `Previstos para ${targetDate.split("-").reverse().join("/")}`, icon: dIcons.doc, tone: "violet" },
+        { label: "Quantidade total", value: fmtNumBR(summary.totalQty), icon: dIcons.layers, tone: "green" },
+        { label: "Volumes", value: fmtNumBR(summary.totalPacks), sub: "Só itens com conversão", icon: dIcons.truck, tone: "amber" },
+      ]} />
 
-      <div className="rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <Select
-            label="Base"
-            value={dateMode}
-            onChange={(v) => setDateMode(v as "today" | "custom")}
-            options={[
-              { value: "today", label: "Hoje" },
-              { value: "custom", label: "Escolher data" },
-            ]}
-          />
-
-          <div>
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Data
-            </label>
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              disabled={dateMode !== "custom"}
-              className="h-11 w-full rounded-[18px] border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-slate-300 disabled:bg-slate-50"
-            />
+      <DeskCard pad="p-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+            {([["today", "Hoje"], ["custom", "Escolher data"]] as const).map(([v, l]) => (
+              <button key={v} type="button" onClick={() => setDateMode(v)}
+                className={["h-10 rounded-lg px-4 text-[15px] font-semibold transition", dateMode === v ? "bg-white text-cyan-700 shadow-sm" : "text-slate-600 hover:text-slate-900"].join(" ")}>
+                {l}
+              </button>
+            ))}
           </div>
-
-          <Input
-            label="Buscar item"
-            placeholder="SKU ou produto"
-            value={search}
-            onChange={setSearch}
-          />
-
-          <div className="flex items-end pb-2">
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={onlyWithPackRule}
-                onChange={(e) => setOnlyWithPackRule(e.target.checked)}
-              />
-              Só itens com conversão de caixa/pacote
-            </label>
-          </div>
+          <input type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} disabled={dateMode !== "custom"}
+            className={deskSelectCls + " !w-[180px] disabled:bg-slate-50 disabled:text-slate-400"} />
+          <div className="min-w-[260px] flex-1"><DeskSearch value={search} onChange={setSearch} placeholder="Buscar por SKU ou produto" /></div>
+          <label className="flex items-center gap-2 text-[15px] text-slate-700">
+            <input type="checkbox" checked={onlyWithPackRule} onChange={(e) => setOnlyWithPackRule(e.target.checked)} className="h-5 w-5 accent-cyan-600" />
+            Só itens com caixa/pacote
+          </label>
         </div>
-      </div>
 
-      {loading ? (
-        <Card>Carregando...</Card>
-      ) : consolidated.length === 0 ? (
-        <Card>
-          <div className="text-sm text-slate-600">
-            Nenhum item encontrado para a data {targetDate}.
-          </div>
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {consolidated.map((item) => (
-            <div
-              key={item.product_key}
-              className="rounded-[22px] border border-slate-200 bg-white p-4 shadow-sm"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-slate-900">{item.name}</div>
-                  <div className="mt-1 text-xs text-slate-500">{item.sku || "Sem SKU"}</div>
-                </div>
-
-                {item.packs_total !== null ? (
-                  <Badge tone="blue">{fmtNumBR(item.packs_total)} {item.pack_label}</Badge>
-                ) : (
-                  <Badge tone="neutral">{item.unit}</Badge>
-                )}
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <div className="rounded-[18px] bg-slate-50 p-3">
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                    Total a separar
-                  </div>
-                  <div className="mt-1 text-lg font-semibold text-slate-900">
-                    {fmtNumBR(item.qty_total)} {item.unit}
-                  </div>
-                </div>
-
-                <div className="rounded-[18px] bg-slate-50 p-3">
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                    Pedidos / lojas
-                  </div>
-                  <div className="mt-1 text-lg font-semibold text-slate-900">
-                    {item.orders_count} / {item.stores_count}
-                  </div>
-                </div>
-              </div>
-
-              {item.packs_total !== null && item.pack_base_text ? (
-                <div className="mt-3 rounded-[18px] border border-cyan-100 bg-cyan-50 p-3">
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-cyan-700">
-                    Conversão operacional
-                  </div>
-                  <div className="mt-1 text-sm font-semibold text-cyan-900">
-                    Base: {item.pack_base_text}
-                  </div>
-                  <div className="mt-1 text-lg font-semibold text-cyan-900">
-                    Separar: {fmtNumBR(item.packs_total)} {item.pack_label}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          ))}
+        <div className="mt-5">
+          {loading ? (
+            <DeskEmpty>Carregando…</DeskEmpty>
+          ) : consolidated.length === 0 ? (
+            <DeskEmpty>Nenhum item para separar em {targetDate.split("-").reverse().join("/")}.</DeskEmpty>
+          ) : (
+            <DeskTable minWidth={0} headers={["Produto", "Total a separar", "Separar em volumes", "Pedidos", "Lojas"]}>
+              {consolidated.map((item) => (
+                <tr key={item.product_key} className={deskTrCls}>
+                  <td className={deskTdCls}>
+                    <div className="font-semibold text-slate-900">{item.name}</div>
+                    <div className="text-[13px] text-slate-500">{item.sku || "Sem SKU"}</div>
+                  </td>
+                  <td className={deskTdCls + " whitespace-nowrap text-[17px] font-bold text-slate-900"}>{fmtNumBR(item.qty_total)} <span className="text-[14px] font-medium text-slate-500">{item.unit}</span></td>
+                  <td className={deskTdCls}>
+                    {item.packs_total !== null ? (
+                      <>
+                        <DeskPill tone="cyan">{fmtNumBR(item.packs_total)} {item.pack_label}</DeskPill>
+                        {item.pack_base_text ? <div className="mt-1 text-[13px] text-slate-500">Base: {item.pack_base_text}</div> : null}
+                      </>
+                    ) : <span className="text-slate-400">—</span>}
+                  </td>
+                  <td className={deskTdCls + " font-semibold text-slate-900"}>{item.orders_count}</td>
+                  <td className={deskTdCls + " font-semibold text-slate-900"}>{item.stores_count}</td>
+                </tr>
+              ))}
+            </DeskTable>
+          )}
         </div>
-      )}
+      </DeskCard>
     </div>
     </>
   );

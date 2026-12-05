@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import L from "leaflet";
 import { supabase } from "@/lib/supabaseClient";
 import { PageHeader, Input, Badge, Select } from "@/app/components/ui";
+import { DeskHeader, DeskRefreshButton, deskBtnOutline } from "@/app/components/desk";
 import { MPill, MIconRefresh, MIconUser, MIconCalendar, MIconTruck, MIconBag, mCardClass, shortCode, type MTone } from "@/app/components/mobileUi";
 
 type DeliveryStatus =
@@ -438,10 +439,10 @@ function SecondaryActionButton({ children, onClick, disabled, fullWidth }: { chi
 
 function MetricCard({ title, value, subtitle }: { title: string; value: string; subtitle?: string; }) {
   return (
-    <div className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</div>
-      <div className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-slate-900 break-words">{value}</div>
-      {subtitle ? <div className="mt-1 text-xs text-slate-500">{subtitle}</div> : null}
+    <div className="rounded-2xl border border-slate-100 bg-white px-5 py-4 shadow-[0_4px_18px_rgba(15,23,42,0.06)]">
+      <div className="text-[15px] font-medium text-slate-600">{title}</div>
+      <div className="mt-1 break-words text-[22px] font-extrabold leading-tight text-slate-900">{value}</div>
+      {subtitle ? <div className="mt-1 text-[13px] text-slate-500">{subtitle}</div> : null}
     </div>
   );
 }
@@ -1840,20 +1841,14 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
       </div>
 
       <div className="max-md:hidden">
-      <PageHeader
-        title={pageTitle}
+      <DeskHeader
+        back={{ label: "Voltar", onClick: () => router.push(isDispatchMode ? "/adm/expedicao" : "/adm/logistica") }}
+        title={pageTitle.replace(id.slice(0, 8), shortCode(id))}
         subtitle={pageSubtitle}
-        right={
-          <div className="flex flex-wrap gap-2">
-            <SecondaryActionButton onClick={() => loadAllData(true)} disabled={refreshing}>
-              {refreshing ? "Atualizando..." : "Atualizar"}
-            </SecondaryActionButton>
-            <Link href={isDispatchMode ? "/adm/expedicao" : "/adm/logistica"}>
-              <SecondaryActionButton>Voltar</SecondaryActionButton>
-            </Link>
-            {!isDispatchMode && <Link href={`/adm/pedidos/${id}`}><SecondaryActionButton>Abrir pedido</SecondaryActionButton></Link>}
-          </div>
-        }
+        actions={<>
+          <DeskRefreshButton onClick={() => loadAllData(true)} loading={refreshing} disabled={refreshing} />
+          {!isDispatchMode && <Link href={`/adm/pedidos/${id}`} className={deskBtnOutline}>Abrir pedido</Link>}
+        </>}
       />
       </div>
 
@@ -1878,7 +1873,7 @@ export default function AdmLogisticaDetalhePage({ params }: Props) {
           </>
         ) : (
           <>
-            <MetricCard title="Pedido" value={id.slice(0, 8)} subtitle={String(order.status ?? "—")} />
+            <MetricCard title="Pedido" value={shortCode(id)} subtitle={String(order.status ?? "—")} />
             <MetricCard title="Loja" value={storeLabel} />
           </>
         )}
