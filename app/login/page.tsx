@@ -384,14 +384,14 @@ export default function LoginPage() {
 
   return (
     <main className="min-h-screen overflow-hidden bg-[linear-gradient(180deg,#f8fbfd_0%,#eef7fb_100%)]">
-      <div className="relative mx-auto grid min-h-screen max-w-7xl items-center gap-10 px-5 py-8 lg:grid-cols-[1fr_560px] lg:px-10">
-        <div className="pointer-events-none absolute left-[-110px] top-[-110px] h-[260px] w-[260px] rounded-full bg-cyan-200/35 blur-3xl" />
-        <div className="pointer-events-none absolute bottom-[-90px] right-[-70px] h-[240px] w-[240px] rounded-full bg-sky-200/35 blur-3xl" />
+      <div className="relative mx-auto grid min-h-screen max-w-7xl items-center gap-10 px-5 py-8 lg:max-w-none lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-stretch lg:gap-0 lg:px-0 lg:py-0">
+        <div className="pointer-events-none absolute left-[-110px] top-[-110px] h-[260px] w-[260px] rounded-full bg-cyan-200/35 blur-3xl lg:hidden" />
+        <div className="pointer-events-none absolute bottom-[-90px] right-[-70px] h-[240px] w-[240px] rounded-full bg-sky-200/35 blur-3xl lg:hidden" />
 
-        <section className="relative flex justify-center lg:justify-start">
+        <section className="relative flex justify-center lg:items-center lg:justify-start lg:bg-[#0f1e36] lg:px-16 xl:px-24">
           <div className="w-full max-w-[520px]">
             <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
-              <div className="relative h-32 w-64 rounded-[34px] border border-white/90 bg-white/95 shadow-[0_24px_60px_rgba(15,23,42,0.08)]">
+              <div className="relative h-32 w-64 rounded-[34px] lg:rounded-2xl border border-white/90 bg-white/95 shadow-[0_24px_60px_rgba(15,23,42,0.08)]">
                 <Image
                   src="/logo.png"
                   alt="O2 Distribuidora"
@@ -402,23 +402,38 @@ export default function LoginPage() {
                 />
               </div>
 
-              <div className="mt-10 inline-flex items-center rounded-full border border-cyan-100 bg-white/80 px-3 py-1 text-xs font-semibold text-cyan-700 shadow-sm">
+              <div className="mt-10 inline-flex items-center rounded-full border border-cyan-100 bg-white/80 px-3 py-1 text-xs font-semibold text-cyan-700 shadow-sm lg:border-cyan-400/30 lg:bg-cyan-400/10 lg:text-cyan-300 lg:shadow-none">
                 Plataforma O2 Distribuidora
               </div>
 
-              <h1 className="mt-5 max-w-[480px] text-[42px] font-semibold leading-[1.02] tracking-[-0.04em] text-slate-900 md:text-[56px]">
+              <h1 className="mt-5 max-w-[480px] text-[42px] font-semibold leading-[1.02] tracking-[-0.04em] text-slate-900 md:text-[56px] lg:text-white">
                 Portal O2 Distribuidora
               </h1>
 
-              <p className="mt-5 max-w-[430px] text-[17px] leading-7 text-slate-600">
+              <p className="mt-5 max-w-[430px] text-[17px] leading-7 text-slate-600 lg:text-slate-300">
                 Acesse pedidos, financeiro e extrato em um ambiente claro, rápido e organizado.
               </p>
+
+              <ul className="mt-10 hidden gap-4 lg:grid">
+                {[
+                  "Faça e acompanhe seus pedidos",
+                  "Boletos e PIX em um só lugar",
+                  "Extrato de crédito sempre atualizado",
+                ].map((t) => (
+                  <li key={t} className="flex items-center gap-3 text-[15px] text-slate-200">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cyan-400/15 text-cyan-300">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" className="h-4 w-4"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+                    </span>
+                    {t}
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </section>
 
-        <section className="relative">
-          <div className="rounded-[36px] border border-white/90 bg-white/96 p-6 shadow-[0_34px_100px_rgba(15,23,42,0.12)] backdrop-blur md:p-8">
+        <section className="relative lg:flex lg:items-center lg:justify-center lg:bg-[#f4f7fb] lg:px-12 lg:py-10">
+          <div className="rounded-[36px] border border-white/90 bg-white/96 p-6 shadow-[0_34px_100px_rgba(15,23,42,0.12)] backdrop-blur md:p-8 lg:w-full lg:max-w-[540px] lg:rounded-2xl lg:border-slate-100 lg:bg-white lg:p-10 lg:shadow-[0_4px_18px_rgba(15,23,42,0.06)]">
             <div className="space-y-6">
               <div>
                 <div className="flex flex-wrap items-center gap-2.5">
