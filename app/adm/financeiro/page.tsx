@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { PageHeader, Card, Select, Badge, Input, StatCard } from "@/app/components/ui";
 import { installmentDue, loadInstallments, summarizePlan, type Installment } from "@/lib/installments";
 import { RelatorioFinanceiro } from "./RelatorioFinanceiro";
+import { ConciliacaoAsaasModal, SaldoAsaasCard, useAsaasSaldo } from "./ConciliacaoAsaas";
 import { orderCode } from "@/app/adm/pedidos/MobileOrders";
 
 type StoreRow = { id: string; name: string | null };
@@ -721,6 +722,8 @@ export default function AdmFinanceiroPage() {
   const [dailyInterestPercent, setDailyInterestPercent] = useState<string>("0,033");
   const [pixProvider, setPixProvider] = useState<PixProvider>("MP");
   const [showRelatorio, setShowRelatorio] = useState(false);
+  const [showConciliacao, setShowConciliacao] = useState(false);
+  const asaasSaldo = useAsaasSaldo();
 
   const [storeSelected, setStoreSelected] = useState<string[]>(() => savedOr("storeSelected", []));
   const [storePopoverOpen, setStorePopoverOpen] = useState(false);
@@ -1152,6 +1155,9 @@ export default function AdmFinanceiroPage() {
           </div>
         </div>
 
+        {/* saldo Asaas + conferência */}
+        <div className="mt-4"><SaldoAsaasCard s={asaasSaldo} onConciliar={() => setShowConciliacao(true)} compact /></div>
+
         {/* busca + filtros */}
         <form className="mt-5 flex gap-3" onSubmit={(e) => { e.preventDefault(); onApply(); }}>
           <label className="flex h-[52px] flex-1 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 text-slate-500 focus-within:border-cyan-500">
@@ -1262,8 +1268,11 @@ export default function AdmFinanceiroPage() {
 
       {msg ? <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[15px] text-red-700">{msg}</div> : null}
 
+      {/* saldo Asaas + conferência */}
+      <div className="mt-6"><SaldoAsaasCard s={asaasSaldo} onConciliar={() => setShowConciliacao(true)} /></div>
+
       {/* indicadores */}
-      <div className="mt-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-4 xl:grid-cols-4">
         {[
           { label: "Total a receber", value: money(resumo.totalAberto), sub: "Em aberto + vencidos", color: "text-slate-900", box: "bg-cyan-50 text-cyan-700",
             icon: <><rect x="3" y="6" width="18" height="14" rx="3" /><path d="M16 13h2" /><path d="M3 10h18" /></> },
@@ -1635,6 +1644,7 @@ export default function AdmFinanceiroPage() {
         </div>
       </MSheet>
 
+      <ConciliacaoAsaasModal open={showConciliacao} onClose={() => setShowConciliacao(false)} onChanged={() => { onApply(); asaasSaldo.reload(); }} />
       {showRelatorio && (
         <RelatorioFinanceiro
           rows={rowsParcelas}
