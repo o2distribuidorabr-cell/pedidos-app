@@ -36,12 +36,36 @@ export async function findProviderPayment(db: SupabaseClient, orderId: string): 
     .limit(1);
   if (pays && pays.length > 0) return providerLabel((pays[0] as { gateway: string | null }).gateway);
 
+  const { data: o, error } = await db
+    .from("orders")
+    .select("mp_status,paid_amount,payment_method,credit_applied")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (error || !o) return null;
+  const row = o as { mp_status?: string | null; paid_amount?: number | string | null; payment_method?: string | null; credit_applied?: number | string | null };
+
   // Pix do Mercado Pago (webhook grava no próprio pedido)
-  const { data: o, error } = await db.from("orders").select("mp_status").eq("id", orderId).maybeSingle();
-  if (!error && String((o as { mp_status?: string | null } | null)?.mp_status ?? "").toLowerCase() === "approved") {
-    return "Mercado Pago";
-  }
-  return null;
+  if (String(row.mp_status ?? "").toLowerCase() === "approved") return "Mercado Pago";
+
+  // Pagamentos antigos sem linha em order_payments (cartão do Mercado Pago antes
+  // de 25/11, alguns Pix): o webhook grava paid_amount e a baixa manual não.
+  // Fora dessa regra: pedido pago só com crédito (paid_amount = crédito) e
+  // pedido parcelado (a soma das parcelas também vai para paid_amount; a trava
+  // dele é por parcela).
+  if (row.paid_amount == null) return null;
+  const method = String(row.payment_method ?? "").toUpperCase();
+  const paid = Number(row.paid_amount);
+  const credit = Number(row.credit_applied ?? 0);
+  if (method === "PREPAGO" || (credit > 0 && Math.abs(paid - credit) < 0.01)) return null;
+
+  const { data: parcels, error: parcelsError } = await db
+    .from("order_installments")
+    .select("id")
+    .eq("order_id", orderId)
+    .limit(1);
+  if (!parcelsError && parcels && parcels.length > 0) return null;
+
+  return method === "CARTAO" ? "provedor do cartão" : "provedor do Pix";
 }
 
 /** Igual, para uma parcela: só conta cobrança desta parcela que o provedor confirmou. */

@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getAdminUser, loginPasswordMatches } from "@/lib/adminAuth";
 import { isMissingTable, loadInstallments, round2, todaySP } from "@/lib/installments";
 import { findProviderPaymentForInstallment, providerLockMessage } from "@/lib/providerPayment";
+import { insertPaidAudit } from "@/lib/paidAudit";
 
 export const runtime = "nodejs";
 
@@ -132,7 +133,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (aErr) return fail(aErr.message, 500);
 
     if ((order.is_paid ?? false) !== (after.is_paid ?? false)) {
-      const { error } = await supabaseAdmin.from("order_paid_audit").insert({
+      await insertPaidAudit(supabaseAdmin, request, {
         order_id: id,
         source: "portal-parcela",
         actor: admin.email,
@@ -140,8 +141,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         new_is_paid: after.is_paid,
         old_paid_at: order.paid_at,
         new_paid_at: after.paid_at,
-      });
-      if (error) console.warn("[parcelas] histórico não gravado:", error.message);
+      }, "parcelas");
     }
 
     console.log(`[parcelas] pedido ${id}: ${body.action} por ${admin.email}`);

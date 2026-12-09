@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getAdminUser, loginPasswordMatches } from "@/lib/adminAuth";
 import { loadInstallments } from "@/lib/installments";
 import { findProviderPayment, providerLockMessage } from "@/lib/providerPayment";
+import { insertPaidAudit } from "@/lib/paidAudit";
 
 export const runtime = "nodejs";
 
@@ -44,10 +45,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const body = (await request.json()) as Body;
 
     // Pago por provedor (webhook/conciliação): não deixa desfazer nem mudar a data.
-    const { data: current } = await supabaseAdmin.from("orders").select("is_paid").eq("id", id).maybeSingle();
+    const { data: current } = await supabaseAdmin.from("orders").select("is_paid,paid_at").eq("id", id).maybeSingle();
     if (current?.is_paid) {
       const via = await findProviderPayment(supabaseAdmin, id);
-      if (via) return NextResponse.json({ ok: false, message: providerLockMessage(via) }, { status: 409 });
+      if (via) {
+        // Registra a tentativa (quem, IP), mesmo sem mudar nada.
+        await insertPaidAudit(supabaseAdmin, request, {
+          order_id: id,
+          source: "portal-bloqueado",
+          actor: admin.email,
+          old_is_paid: true,
+          new_is_paid: typeof body.is_paid === "boolean" ? body.is_paid : null,
+          old_paid_at: current.paid_at ?? null,
+          new_paid_at: body.paid_at ?? null,
+        }, "manual-payment");
+        return NextResponse.json({ ok: false, message: providerLockMessage(via) }, { status: 409 });
+      }
     }
 
     if (typeof body.password !== "string" || !body.password || !(await loginPasswordMatches(admin.email, body.password))) {
@@ -101,9 +114,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return NextResponse.json({ ok: false, message: error.message }, { status: 500 });
     }
 
-    // Histórico de quem confirmou com a senha. Best-effort: se a tabela
-    // order_paid_audit ainda não existir, a baixa continua valendo.
-    const { error: auditError } = await supabaseAdmin.from("order_paid_audit").insert({
+    // Histórico de quem confirmou com a senha (com IP). Best-effort: a baixa continua valendo.
+    await insertPaidAudit(supabaseAdmin, request, {
       order_id: id,
       source: "portal-senha",
       actor: admin.email,
@@ -111,8 +123,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       new_is_paid: data.is_paid,
       old_paid_at: before?.paid_at ?? null,
       new_paid_at: data.paid_at,
-    });
-    if (auditError) console.warn("[manual-payment] histórico não gravado:", auditError.message);
+    }, "manual-payment");
 
     console.log(`[manual-payment] pedido ${id} -> is_paid=${body.is_paid} por ${admin.email}`);
     return NextResponse.json({ ok: true, order: data });
