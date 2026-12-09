@@ -18,9 +18,16 @@ function ymdSP(offsetDays = 0) {
 }
 
 // ---------------------------------------------------------------------------
-// Saldo da conta Asaas
+// Saldos (Asaas e Santander)
 
 export function useAsaasSaldo() {
+  return useSaldo("/api/adm/asaas/saldo");
+}
+export function useSantanderSaldo() {
+  return useSaldo("/api/adm/santander/saldo");
+}
+
+function useSaldo(path: string) {
   const [saldo, setSaldo] = useState<number | null>(null);
   const [at, setAt] = useState<string | null>(null);
   const [erro, setErro] = useState("");
@@ -29,13 +36,13 @@ export function useAsaasSaldo() {
   const load = useCallback(async () => {
     setLoading(true);
     setErro("");
-    const r = await adminApi<{ balance: number; at: string }>("/api/adm/asaas/saldo");
+    const r = await adminApi<{ balance: number; at: string }>(path);
     if (r.ok) {
       setSaldo(r.data.balance);
       setAt(r.data.at);
     } else setErro(r.message);
     setLoading(false);
-  }, []);
+  }, [path]);
 
   useEffect(() => {
     load();
@@ -44,20 +51,33 @@ export function useAsaasSaldo() {
   return { saldo, at, erro, loading, reload: load };
 }
 
-export function SaldoAsaasCard({ s, onConciliar, compact }: { s: ReturnType<typeof useAsaasSaldo>; onConciliar: () => void; compact?: boolean }) {
+const BANK_STYLE = {
+  asaas: { label: "Saldo na conta Asaas", box: "bg-indigo-50 text-indigo-600", value: "text-indigo-700" },
+  santander: { label: "Saldo na conta Santander", box: "bg-red-50 text-red-600", value: "text-red-700" },
+};
+
+export function SaldoAsaasCard(props: { s: ReturnType<typeof useAsaasSaldo>; onConciliar: () => void; compact?: boolean }) {
+  return <SaldoCard bank="asaas" {...props} />;
+}
+export function SaldoSantanderCard(props: { s: ReturnType<typeof useSantanderSaldo>; compact?: boolean }) {
+  return <SaldoCard bank="santander" {...props} />;
+}
+
+function SaldoCard({ bank, s, onConciliar, compact }: { bank: keyof typeof BANK_STYLE; s: ReturnType<typeof useSaldo>; onConciliar?: () => void; compact?: boolean }) {
+  const st = BANK_STYLE[bank];
   const hora = s.at ? new Date(s.at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
   return (
     <div className={["flex items-center gap-3 rounded-2xl border border-slate-100 bg-white shadow-[0_4px_18px_rgba(15,23,42,0.06)]", compact ? "px-4 py-3" : "px-5 py-4"].join(" ")}>
-      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-indigo-50 text-indigo-600">
+      <div className={["grid h-11 w-11 shrink-0 place-items-center rounded-2xl", st.box].join(" ")}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6"><path d="M3 10l9-6 9 6" /><path d="M5 10v8M9 10v8M15 10v8M19 10v8" /><path d="M3 20h18" /></svg>
       </div>
       <div className="min-w-0 flex-1">
-        <div className="text-[13px] font-medium text-slate-600">Saldo na conta Asaas</div>
+        <div className="text-[13px] font-medium text-slate-600">{st.label}</div>
         {s.erro ? (
-          <div className="truncate text-[13px] text-red-600" title={s.erro}>Indisponível: {s.erro}</div>
+          <div className="line-clamp-2 text-[12px] leading-snug text-red-600" title={s.erro}>Indisponível: {s.erro}</div>
         ) : (
           <div className="flex items-baseline gap-2">
-            <span className="text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-indigo-700">{s.saldo == null ? "…" : money(s.saldo)}</span>
+            <span className={["text-[22px] font-extrabold leading-tight tracking-[-0.02em]", st.value].join(" ")}>{s.saldo == null ? "…" : money(s.saldo)}</span>
             {hora ? <span className="text-[12px] text-slate-400">às {hora}</span> : null}
           </div>
         )}
@@ -66,10 +86,12 @@ export function SaldoAsaasCard({ s, onConciliar, compact }: { s: ReturnType<type
         className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={["h-5 w-5", s.loading ? "animate-spin" : ""].join(" ")}><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
       </button>
-      <button type="button" onClick={onConciliar}
-        className="h-10 shrink-0 rounded-xl bg-indigo-600 px-4 text-[14px] font-semibold text-white hover:bg-indigo-700">
-        {compact ? "Conferir" : "Conferir com o Asaas"}
-      </button>
+      {onConciliar ? (
+        <button type="button" onClick={onConciliar}
+          className="h-10 shrink-0 rounded-xl bg-indigo-600 px-4 text-[14px] font-semibold text-white hover:bg-indigo-700">
+          {compact ? "Conferir" : "Conferir com o Asaas"}
+        </button>
+      ) : null}
     </div>
   );
 }

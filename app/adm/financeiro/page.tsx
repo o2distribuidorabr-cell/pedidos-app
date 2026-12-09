@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { PageHeader, Card, Select, Badge, Input, StatCard } from "@/app/components/ui";
 import { installmentDue, loadInstallments, summarizePlan, type Installment } from "@/lib/installments";
 import { RelatorioFinanceiro } from "./RelatorioFinanceiro";
-import { ConciliacaoAsaasModal, SaldoAsaasCard, useAsaasSaldo } from "./ConciliacaoAsaas";
+import { ConciliacaoAsaasModal, SaldoAsaasCard, SaldoSantanderCard, useAsaasSaldo, useSantanderSaldo } from "./ConciliacaoAsaas";
 import { orderCode } from "@/app/adm/pedidos/MobileOrders";
 
 type StoreRow = { id: string; name: string | null };
@@ -724,6 +724,7 @@ export default function AdmFinanceiroPage() {
   const [showRelatorio, setShowRelatorio] = useState(false);
   const [showConciliacao, setShowConciliacao] = useState(false);
   const asaasSaldo = useAsaasSaldo();
+  const santanderSaldo = useSantanderSaldo();
 
   const [storeSelected, setStoreSelected] = useState<string[]>(() => savedOr("storeSelected", []));
   const [storePopoverOpen, setStorePopoverOpen] = useState(false);
@@ -1156,7 +1157,10 @@ export default function AdmFinanceiroPage() {
         </div>
 
         {/* saldo Asaas + conferência */}
-        <div className="mt-4"><SaldoAsaasCard s={asaasSaldo} onConciliar={() => setShowConciliacao(true)} compact /></div>
+        <div className="mt-4 space-y-3">
+          <SaldoAsaasCard s={asaasSaldo} onConciliar={() => setShowConciliacao(true)} compact />
+          <SaldoSantanderCard s={santanderSaldo} compact />
+        </div>
 
         {/* busca + filtros */}
         <form className="mt-5 flex gap-3" onSubmit={(e) => { e.preventDefault(); onApply(); }}>
@@ -1269,7 +1273,10 @@ export default function AdmFinanceiroPage() {
       {msg ? <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[15px] text-red-700">{msg}</div> : null}
 
       {/* saldo Asaas + conferência */}
-      <div className="mt-6"><SaldoAsaasCard s={asaasSaldo} onConciliar={() => setShowConciliacao(true)} /></div>
+      <div className="mt-6 grid gap-4 xl:grid-cols-2">
+        <SaldoAsaasCard s={asaasSaldo} onConciliar={() => setShowConciliacao(true)} />
+        <SaldoSantanderCard s={santanderSaldo} />
+      </div>
 
       {/* indicadores */}
       <div className="mt-4 grid grid-cols-2 gap-4 xl:grid-cols-4">
