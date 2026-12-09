@@ -45,6 +45,9 @@ function brief(data: unknown) {
 
 /** Mensagem clara para o que normalmente dá errado na primeira vez. */
 function explain(step: string, status: number, data: unknown) {
+  if (/invalid_client/i.test(brief(data))) {
+    return `As credenciais atuais do Santander não têm acesso ao saldo. Habilite a API "Saldo e Extrato" na aplicação do Portal do Desenvolvedor do Santander (ou cadastre as credenciais da aplicação de saldo no servidor).`;
+  }
   if (status === 401 || status === 403) {
     return `O Santander recusou o acesso ao saldo (${step}, HTTP ${status}). A API "Saldo e Extrato" precisa estar habilitada na aplicação do Portal do Desenvolvedor e com o consentimento aprovado no Internet Banking PJ.`;
   }
